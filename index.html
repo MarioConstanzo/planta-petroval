@@ -5,104 +5,209 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Planta Petroval - Control</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#334084">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
   <style>
     :root {
-      --primary: #1e3a8a;
-      --primary-light: #3b82f6;
-      --bg: #f8fafc;
+      --primary: #334084;
+      --primary-light: #70a0cd;
+      --bg: #f1f5f9;
       --card-bg: #ffffff;
-      --text-main: #0f172a;
+      --text-main: #1e293b;
       --text-muted: #64748b;
-      --green: #10b981;
-      --red: #ef4444;
+      --green: #48ac37;
+      --red: #e22b26;
       --orange: #f59e0b;
-      --border: #e2e8f0;
+      --border: #cbd5e1;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    body { background-color: var(--bg); color: var(--text-main); padding-bottom: 70px; }
+    body { background-color: var(--bg); color: var(--text-main); padding-bottom: 30px; }
 
     /* Banner para Instalar en Pantalla Principal */
-    #install-banner { display: none; background: #2563eb; color: white; padding: 12px 16px; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 600; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-    #btn-install { background: white; color: #2563eb; border: none; padding: 6px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    #install-banner { 
+      display: none; 
+      background: linear-gradient(135deg, #334084, #70a0cd); 
+      color: white; 
+      padding: 14px 20px; 
+      justify-content: space-between; 
+      align-items: center; 
+      font-size: 0.9rem; 
+      font-weight: 600; 
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      position: sticky;
+      top: 0;
+      z-index: 110;
+    }
+    #btn-install { 
+      background: white; 
+      color: #334084; 
+      border: none; 
+      padding: 8px 16px; 
+      border-radius: 8px; 
+      font-weight: 700; 
+      cursor: pointer; 
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    }
 
-    /* Barra Superior */
-    header { background: var(--primary); color: white; padding: 16px 20px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; justify-content: space-between; align-items: center; }
-    header h1 { font-size: 1.15rem; font-weight: 700; }
-    header .subtitle { font-size: 0.75rem; opacity: 0.85; }
-    .btn-sync { background: rgba(255,255,255,0.2); border: none; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; }
-    .btn-sync:active { transform: scale(0.9); }
+    /* Barra Superior con Logo */
+    header { 
+      background: white; 
+      padding: 15px 20px; 
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08); 
+      display: flex; 
+      flex-direction: column; 
+      align-items: center;
+      border-bottom: 3px solid var(--primary);
+    }
+    .logo-container {
+      width: 100%;
+      max-width: 250px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: center;
+    }
+    .logo-container img {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+    }
+    header h1 { 
+      font-size: 1.25rem; 
+      font-weight: 800; 
+      color: var(--primary);
+    }
+    header .subtitle { 
+      font-size: 0.8rem; 
+      color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    /* Botón de sincronizar flotante */
+    .btn-sync-float {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--primary);
+      color: white;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+      border: none;
+      z-index: 100;
+      cursor: pointer;
+    }
+    .btn-sync-float:active { transform: scale(0.9); }
 
     /* Banner de Estado de Conexión */
-    .status-bar { padding: 8px 16px; font-size: 0.75rem; display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
-    .status-online { background: #d1fae5; color: #065f46; border-bottom: 1px solid #a7f3d0; }
-    .status-offline { background: #fee2e2; color: #991b1b; border-bottom: 1px solid #fecaca; }
+    .status-bar { padding: 8px 16px; font-size: 0.75rem; display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+    .status-online { background: #e2f5e1; color: var(--green); border-bottom: 1px solid #c2eec0; }
+    .status-offline { background: #fce8e6; color: var(--red); border-bottom: 1px solid #f9cbd0; }
 
     /* Pestañas de Navegación */
-    .tabs { display: flex; background: white; border-bottom: 1px solid var(--border); position: sticky; top: 68px; z-index: 90; }
-    .tab-btn { flex: 1; padding: 12px 6px; text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; }
-    .tab-btn.active { color: var(--primary-light); border-bottom-color: var(--primary-light); }
+    .tabs { display: flex; background: white; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 90; }
+    .tab-btn { 
+      flex: 1; 
+      padding: 14px 6px; 
+      text-align: center; 
+      font-size: 0.85rem; 
+      font-weight: 700; 
+      color: var(--text-muted); 
+      background: none; 
+      border: none; 
+      border-bottom: 4px solid transparent; 
+      cursor: pointer; 
+      transition: all 0.2s;
+    }
+    .tab-btn.active { 
+      color: var(--primary); 
+      border-bottom-color: var(--primary);
+      background-color: #f8fafc;
+    }
 
     .content-section { display: none; padding: 16px; }
     .content-section.active { display: block; }
 
-    /* Tarjetas de Métricas (KPIs) */
+    /* Tarjetas de Métricas (KPIs) con colores amigables */
     .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-    .kpi-card { background: white; padding: 14px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .kpi-card.full-width { grid-column: span 2; }
-    .kpi-title { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; margin-bottom: 4px; }
-    .kpi-value { font-size: 1.4rem; font-weight: 800; color: var(--primary); }
-    .kpi-sub { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+    .kpi-card { 
+      background: white; 
+      padding: 14px; 
+      border-radius: 12px; 
+      border-left: 5px solid var(--primary-light); 
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04); 
+    }
+    .kpi-card.full-width { 
+      grid-column: span 2; 
+      border-left-color: var(--primary);
+      background: linear-gradient(to right, #ffffff, #f8fafc);
+    }
+    .kpi-card.merma-card { border-left-color: var(--red); }
+    .kpi-card.reproceso-card { border-left-color: var(--orange); }
+
+    .kpi-title { font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
+    .kpi-value { font-size: 1.45rem; font-weight: 800; color: var(--primary); }
+    .kpi-sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; font-weight: 500; }
 
     /* Tablas Estilizadas */
-    .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; margin-top: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .table-title { padding: 12px 16px; font-size: 0.85rem; font-weight: 700; background: #f1f5f9; border-bottom: 1px solid var(--border); }
+    .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; margin-top: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.04); }
+    .table-title { padding: 12px 16px; font-size: 0.85rem; font-weight: 700; background: #e2e8f0; color: var(--primary); border-bottom: 1px solid var(--border); }
     table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
-    th { background: #f8fafc; padding: 10px 12px; text-align: left; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid var(--border); }
-    td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; padding: 12px 10px; text-align: left; font-weight: 700; color: var(--text-main); border-bottom: 2px solid var(--border); }
+    td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; }
     tr:last-child td { border-bottom: none; }
-    .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: 700; }
-    .badge-green { background: #d1fae5; color: #065f46; }
-    .badge-red { background: #fee2e2; color: #991b1b; }
-    .badge-yellow { background: #fef3c7; color: #92400e; }
+    
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 8px; font-size: 0.7rem; font-weight: 700; text-align: center; }
+    .badge-green { background: #e2f5e1; color: var(--green); border: 1px solid #c2eec0; }
+    .badge-red { background: #fce8e6; color: var(--red); border: 1px solid #f9cbd0; }
+    .badge-yellow { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
 
     /* Buscador */
-    .search-box { width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.85rem; margin-bottom: 12px; outline: none; }
-    .search-box:focus { border-color: var(--primary-light); }
+    .search-box { width: 100%; padding: 12px 16px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.85rem; margin-bottom: 12px; outline: none; transition: 0.2s; }
+    .search-box:focus { border-color: var(--primary); }
   </style>
 </head>
 <body>
 
-  <!-- Botón Inteligente de Instalación -->
+  <!-- Banner para Instalar en el Móvil -->
   <div id="install-banner">
     <span>📲 Instalar app en este celular</span>
     <button id="btn-install">Instalar</button>
   </div>
 
-  <!-- Encabezado -->
+  <!-- Encabezado con Logo Oficial de Petroval -->
   <header>
-    <div>
-      <h1>Planta Petroval</h1>
-      <div class="subtitle">Panel de Control Operativo</div>
+    <div class="logo-container">
+      <!-- El logo oficial que subiste, renderizado dinámicamente -->
+      <img src="logo-petroval.jpg" alt="Petroval Frozen Foods">
     </div>
-    <button class="btn-sync" onclick="sincronizarDatos()" title="Sincronizar">
-      <i class="fa-solid fa-rotate" id="sync-icon"></i>
-    </button>
+    <div class="subtitle">Panel de Control Operativo</div>
   </header>
+
+  <!-- Botón de Sincronización Flotante para Celular -->
+  <button class="btn-sync-float" onclick="sincronizarDatos()" title="Sincronizar">
+    <i class="fa-solid fa-rotate" id="sync-icon"></i>
+  </button>
 
   <!-- Barra de Conexión / Offline -->
   <div id="status-bar" class="status-bar status-online">
-    <span id="status-text"><i class="fa-solid fa-circle-check"></i> Conectado</span>
+    <span id="status-text"><i class="fa-solid fa-circle-check"></i> En Línea</span>
     <span id="last-update">Actualizado: --:--</span>
   </div>
 
   <!-- Pestañas -->
   <div class="tabs">
-    <button class="tab-btn active" onclick="verPestaña('rendimiento')">Rendimientos</button>
-    <button class="tab-btn" onclick="verPestaña('recepcion')">Recepciones</button>
-    <button class="tab-btn" onclick="verPestaña('bandejas')">Bandejas</button>
+    <button class="tab-btn active" onclick="verPestaña('rendimiento')"><i class="fa-solid fa-chart-line"></i> Rendimientos</button>
+    <button class="tab-btn" onclick="verPestaña('recepcion')"><i class="fa-solid fa-truck-ramp-box"></i> Recepciones</button>
+    <button class="tab-btn" onclick="verPestaña('bandejas')"><i class="fa-solid fa-boxes-stacked"></i> Bandejas</button>
   </div>
 
   <!-- PESTAÑA 1: RENDIMIENTOS -->
@@ -113,12 +218,12 @@
         <div class="kpi-value" id="kpi-rend-global">--%</div>
         <div class="kpi-sub" id="kpi-ton-resumen">Entrada: -- t | Terminado: -- t</div>
       </div>
-      <div class="kpi-card">
+      <div class="kpi-card merma-card">
         <div class="kpi-title">Merma / Desecho</div>
         <div class="kpi-value" style="color: var(--red);" id="kpi-merma">--%</div>
         <div class="kpi-sub">Pérdida sobre entrada</div>
       </div>
-      <div class="kpi-card">
+      <div class="kpi-card reproceso-card">
         <div class="kpi-title">Tasa Reproceso</div>
         <div class="kpi-value" style="color: var(--orange);" id="kpi-reproceso">--%</div>
         <div class="kpi-sub">Promedio temporada</div>
@@ -195,7 +300,7 @@
       document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
       document.querySelectorAll('.content-section').forEach(sec => sec.classList.remove('active'));
 
-      event.target.classList.add('active');
+      event.target.closest('.tab-btn').classList.add('active');
       document.getElementById('tab-' + pestañaId).classList.add('active');
     }
 
@@ -260,11 +365,13 @@
     function renderizarPantalla(data, hora) {
       document.getElementById('last-update').textContent = 'Corte: ' + hora;
 
+      // 1. KPIs
       document.getElementById('kpi-rend-global').textContent = data.kpis.rendimientoGlobal;
       document.getElementById('kpi-ton-resumen').textContent = `Entrada: ${data.kpis.entradaTon} t | Terminado: ${data.kpis.terminadoTon} t`;
       document.getElementById('kpi-merma').textContent = data.kpis.mermaTotal;
       document.getElementById('kpi-reproceso').textContent = data.kpis.tasaReproceso;
 
+      // 2. Tabla Rendimientos
       const tbodyRend = document.getElementById('tabla-rendimiento-body');
       tbodyRend.innerHTML = '';
       data.rendimientoEspecies.forEach(esp => {
@@ -278,6 +385,7 @@
         `;
       });
 
+      // 3. Tabla Kilos
       const tbodyKilos = document.getElementById('tabla-kilos-body');
       tbodyKilos.innerHTML = '';
       data.temporadasKilos.forEach(temp => {
