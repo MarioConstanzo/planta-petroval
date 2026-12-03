@@ -7,284 +7,232 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#334084">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  
   <style>
     :root {
       --primary: #334084;
       --primary-light: #70a0cd;
-      --bg: #f1f5f9;
+      --bg: #f8fafc;
       --card-bg: #ffffff;
       --text-main: #1e293b;
       --text-muted: #64748b;
       --green: #48ac37;
       --red: #e22b26;
       --orange: #f59e0b;
-      --border: #cbd5e1;
+      --border: #e2e8f0;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    body { background-color: var(--bg); color: var(--text-main); padding-bottom: 30px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--bg); color: var(--text-main); padding-bottom: 80px; }
 
-    /* Banner para Instalar en Pantalla Principal */
-    #install-banner { 
-      display: none; 
-      background: linear-gradient(135deg, #334084, #70a0cd); 
-      color: white; 
-      padding: 14px 20px; 
-      justify-content: space-between; 
-      align-items: center; 
-      font-size: 0.9rem; 
-      font-weight: 600; 
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-      position: sticky;
-      top: 0;
-      z-index: 110;
-    }
-    #btn-install { 
-      background: white; 
-      color: #334084; 
-      border: none; 
-      padding: 8px 16px; 
-      border-radius: 8px; 
-      font-weight: 700; 
-      cursor: pointer; 
-      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
-    }
+    #install-banner { display: none; background: linear-gradient(135deg, #334084, #70a0cd); color: white; padding: 12px 16px; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 600; position: sticky; top: 0; z-index: 110; }
+    #btn-install { background: white; color: var(--primary); border: none; padding: 6px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
 
-    /* Barra Superior con Logo */
-    header { 
-      background: white; 
-      padding: 15px 20px; 
-      box-shadow: 0 2px 10px rgba(0,0,0,0.08); 
-      display: flex; 
-      flex-direction: column; 
-      align-items: center;
-      border-bottom: 3px solid var(--primary);
-    }
-    .logo-container {
-      width: 100%;
-      max-width: 250px;
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: center;
-    }
-    .logo-container img {
-      width: 100%;
-      height: auto;
-      object-fit: contain;
-    }
-    header h1 { 
-      font-size: 1.25rem; 
-      font-weight: 800; 
-      color: var(--primary);
-    }
-    header .subtitle { 
-      font-size: 0.8rem; 
-      color: var(--text-muted);
-      font-weight: 600;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-      margin-top: 2px;
-    }
+    header { background: white; padding: 14px 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); display: flex; flex-direction: column; align-items: center; border-bottom: 3px solid var(--primary); }
+    .logo-container { width: 100%; max-width: 220px; margin-bottom: 6px; display: flex; justify-content: center; }
+    .logo-container img { width: 100%; height: auto; object-fit: contain; }
+    header .subtitle { font-size: 0.8rem; color: var(--text-muted); font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
 
-    /* Botón de sincronizar flotante */
-    .btn-sync-float {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: var(--primary);
-      color: white;
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.25);
-      border: none;
-      z-index: 100;
-      cursor: pointer;
-    }
+    .btn-sync-float { position: fixed; bottom: 20px; right: 20px; background: var(--primary); color: white; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(51,64,132,0.4); border: none; z-index: 100; cursor: pointer; }
     .btn-sync-float:active { transform: scale(0.9); }
 
-    /* Banner de Estado de Conexión */
     .status-bar { padding: 8px 16px; font-size: 0.75rem; display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
     .status-online { background: #e2f5e1; color: var(--green); border-bottom: 1px solid #c2eec0; }
     .status-offline { background: #fce8e6; color: var(--red); border-bottom: 1px solid #f9cbd0; }
 
-    /* Pestañas de Navegación */
     .tabs { display: flex; background: white; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 90; }
-    .tab-btn { 
-      flex: 1; 
-      padding: 14px 6px; 
-      text-align: center; 
-      font-size: 0.85rem; 
-      font-weight: 700; 
-      color: var(--text-muted); 
-      background: none; 
-      border: none; 
-      border-bottom: 4px solid transparent; 
-      cursor: pointer; 
-      transition: all 0.2s;
-    }
-    .tab-btn.active { 
-      color: var(--primary); 
-      border-bottom-color: var(--primary);
-      background-color: #f8fafc;
-    }
+    .tab-btn { flex: 1; padding: 14px 4px; text-align: center; font-size: 0.82rem; font-weight: 700; color: var(--text-muted); background: none; border: none; border-bottom: 4px solid transparent; cursor: pointer; }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: #f8fafc; }
 
     .content-section { display: none; padding: 16px; }
     .content-section.active { display: block; }
 
-    /* Tarjetas de Métricas (KPIs) con colores amigables */
-    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-    .kpi-card { 
-      background: white; 
-      padding: 14px; 
-      border-radius: 12px; 
-      border-left: 5px solid var(--primary-light); 
-      box-shadow: 0 2px 4px rgba(0,0,0,0.04); 
-    }
-    .kpi-card.full-width { 
-      grid-column: span 2; 
-      border-left-color: var(--primary);
-      background: linear-gradient(to right, #ffffff, #f8fafc);
-    }
-    .kpi-card.merma-card { border-left-color: var(--red); }
-    .kpi-card.reproceso-card { border-left-color: var(--orange); }
+    .season-selector-container { margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .season-selector { flex: 1; padding: 10px 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.88rem; font-weight: 700; color: var(--primary); background: white; outline: none; }
 
-    .kpi-title { font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
-    .kpi-value { font-size: 1.45rem; font-weight: 800; color: var(--primary); }
-    .kpi-sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; font-weight: 500; }
+    /* Cuadro Global Centrado */
+    .kpi-card-centered { background: white; padding: 16px; border-radius: 14px; border-top: 5px solid var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.05); text-align: center; margin-bottom: 12px; }
+    .kpi-card-centered .kpi-title { font-size: 0.78rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
+    .kpi-card-centered .kpi-value { font-size: 2rem; font-weight: 800; color: var(--primary); }
+    .kpi-card-centered .kpi-sub { font-size: 0.85rem; color: var(--text-main); font-weight: 700; margin-top: 4px; }
 
-    /* Tablas Estilizadas */
-    .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; margin-top: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.04); }
-    .table-title { padding: 12px 16px; font-size: 0.85rem; font-weight: 700; background: #e2e8f0; color: var(--primary); border-bottom: 1px solid var(--border); }
-    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
-    th { background: #f8fafc; padding: 12px 10px; text-align: left; font-weight: 700; color: var(--text-main); border-bottom: 2px solid var(--border); }
-    td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; }
-    tr:last-child td { border-bottom: none; }
-    
-    .badge { display: inline-block; padding: 4px 8px; border-radius: 8px; font-size: 0.7rem; font-weight: 700; text-align: center; }
-    .badge-green { background: #e2f5e1; color: var(--green); border: 1px solid #c2eec0; }
-    .badge-red { background: #fce8e6; color: var(--red); border: 1px solid #f9cbd0; }
-    .badge-yellow { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .kpi-grid-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .kpi-card-small { background: white; padding: 12px; border-radius: 12px; border-left: 4px solid; box-shadow: 0 1px 3px rgba(0,0,0,0.04); text-align: center; }
+    .kpi-card-small.merma { border-left-color: var(--red); }
+    .kpi-card-small.reproceso { border-left-color: var(--orange); }
 
-    /* Buscador */
-    .search-box { width: 100%; padding: 12px 16px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.85rem; margin-bottom: 12px; outline: none; transition: 0.2s; }
-    .search-box:focus { border-color: var(--primary); }
+    .subnav-tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; scrollbar-width: none; }
+    .subnav-btn { padding: 8px 12px; border-radius: 20px; border: 1px solid var(--border); background: white; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; cursor: pointer; }
+    .subnav-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+    .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; margin-top: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
+    .table-title { padding: 12px 14px; font-size: 0.82rem; font-weight: 700; background: #e2e8f0; color: var(--primary); border-bottom: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th { background: #f8fafc; padding: 10px 8px; text-align: left; font-weight: 700; color: var(--text-main); border-bottom: 2px solid var(--border); }
+    td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; }
+    .badge { display: inline-block; padding: 3px 6px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
+    .badge-green { background: #e2f5e1; color: var(--green); }
+    .badge-red { background: #fce8e6; color: var(--red); }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+
+    .search-box { width: 100%; padding: 10px 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.85rem; margin-bottom: 10px; outline: none; }
   </style>
 </head>
 <body>
 
-  <!-- Banner para Instalar en el Móvil -->
   <div id="install-banner">
     <span>📲 Instalar app en este celular</span>
     <button id="btn-install">Instalar</button>
   </div>
 
-  <!-- Encabezado con Logo Oficial de Petroval -->
   <header>
     <div class="logo-container">
-      <!-- El logo oficial que subiste, renderizado dinámicamente -->
       <img src="logo-petroval.jpg" alt="Petroval Frozen Foods">
     </div>
     <div class="subtitle">Panel de Control Operativo</div>
   </header>
 
-  <!-- Botón de Sincronización Flotante para Celular -->
   <button class="btn-sync-float" onclick="sincronizarDatos()" title="Sincronizar">
     <i class="fa-solid fa-rotate" id="sync-icon"></i>
   </button>
 
-  <!-- Barra de Conexión / Offline -->
   <div id="status-bar" class="status-bar status-online">
     <span id="status-text"><i class="fa-solid fa-circle-check"></i> En Línea</span>
-    <span id="last-update">Actualizado: --:--</span>
+    <span id="last-update">Corte: --:--</span>
   </div>
 
-  <!-- Pestañas -->
+  <!-- Pestañas Principales -->
   <div class="tabs">
-    <button class="tab-btn active" onclick="verPestaña('rendimiento')"><i class="fa-solid fa-chart-line"></i> Rendimientos</button>
-    <button class="tab-btn" onclick="verPestaña('recepcion')"><i class="fa-solid fa-truck-ramp-box"></i> Recepciones</button>
-    <button class="tab-btn" onclick="verPestaña('bandejas')"><i class="fa-solid fa-boxes-stacked"></i> Bandejas</button>
+    <button class="tab-btn active" onclick="cambiarPestañaPrincipal('rendimiento')"><i class="fa-solid fa-chart-line"></i> Rendimiento</button>
+    <button class="tab-btn" onclick="cambiarPestañaPrincipal('recepcion')"><i class="fa-solid fa-truck-ramp-box"></i> Recepciones</button>
+    <button class="tab-btn" onclick="cambiarPestañaPrincipal('bandejas')"><i class="fa-solid fa-boxes-stacked"></i> Bandejas</button>
   </div>
 
-  <!-- PESTAÑA 1: RENDIMIENTOS -->
+  <!-- ==================== PESTAÑA 1: RENDIMIENTO ==================== -->
   <div id="tab-rendimiento" class="content-section active">
-    <div class="kpi-grid">
-      <div class="kpi-card full-width">
-        <div class="kpi-title">Rendimiento Global PT</div>
-        <div class="kpi-value" id="kpi-rend-global">--%</div>
-        <div class="kpi-sub" id="kpi-ton-resumen">Entrada: -- t | Terminado: -- t</div>
-      </div>
-      <div class="kpi-card merma-card">
+    <div class="season-selector-container">
+      <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Temporada:</label>
+      <select id="select-rend-temp" class="season-selector" onchange="renderizarRendimiento()">
+        <option value="2026-2027" selected>2026-2027 (Actual)</option>
+        <option value="2025-2026">2025-2026</option>
+        <option value="2024-2025">2024-2025</option>
+      </select>
+    </div>
+
+    <!-- KPI Global Centrado -->
+    <div class="kpi-card-centered">
+      <div class="kpi-title">Rendimiento Global PT</div>
+      <div class="kpi-value" id="rend-kpi-global">--%</div>
+      <div class="kpi-sub" id="rend-kpi-ton">Entrada: -- t | Terminado: -- t</div>
+    </div>
+
+    <div class="kpi-grid-duo">
+      <div class="kpi-card-small merma">
         <div class="kpi-title">Merma / Desecho</div>
-        <div class="kpi-value" style="color: var(--red);" id="kpi-merma">--%</div>
-        <div class="kpi-sub">Pérdida sobre entrada</div>
+        <div class="kpi-value" style="color:var(--red); font-size:1.2rem; font-weight:800;" id="rend-kpi-merma">--%</div>
       </div>
-      <div class="kpi-card reproceso-card">
+      <div class="kpi-card-small reproceso">
         <div class="kpi-title">Tasa Reproceso</div>
-        <div class="kpi-value" style="color: var(--orange);" id="kpi-reproceso">--%</div>
-        <div class="kpi-sub">Promedio temporada</div>
+        <div class="kpi-value" style="color:var(--orange); font-size:1.2rem; font-weight:800;" id="rend-kpi-reproceso">--%</div>
       </div>
     </div>
 
-    <div class="table-container">
-      <div class="table-title">Rendimiento por Materia Prima (2026-2027)</div>
-      <table>
-        <thead>
-          <tr>
-            <th>Especie</th>
-            <th>Entrada (t)</th>
-            <th>PT (t)</th>
-            <th>% Rend.</th>
-          </tr>
-        </thead>
-        <tbody id="tabla-rendimiento-body">
-          <tr><td colspan="4" style="text-align: center;">Cargando...</td></tr>
-        </tbody>
-      </table>
+    <!-- Sub-pestañas para las 5 Matrices -->
+    <div class="subnav-tabs">
+      <button class="subnav-btn active" onclick="cambiarMatrizRend('m2', this)">Por Materia Prima</button>
+      <button class="subnav-btn" onclick="cambiarMatrizRend('m1', this)">Por Etapa de Proceso</button>
+      <button class="subnav-btn" onclick="cambiarMatrizRend('m3', this)">Por Productor</button>
+      <button class="subnav-btn" onclick="cambiarMatrizRend('m4', this)">Evolución Mensual</button>
+      <button class="subnav-btn" onclick="cambiarMatrizRend('m5', this)">Subproductos</button>
+    </div>
+
+    <div class="table-container" id="contenedor-matriz-rend">
+      <!-- Se inyecta la matriz activa -->
     </div>
   </div>
 
-  <!-- PESTAÑA 2: RECEPCIONES -->
+  <!-- ==================== PESTAÑA 2: RECEPCIONES ==================== -->
   <div id="tab-recepcion" class="content-section">
-    <div class="table-container">
-      <div class="table-title">Histórico de Recepciones por Temporada</div>
-      <table>
-        <thead>
-          <tr>
-            <th>Temporada</th>
-            <th>Kilos Totales</th>
-            <th>Especie Princ.</th>
-          </tr>
-        </thead>
-        <tbody id="tabla-kilos-body">
-          <tr><td colspan="3" style="text-align: center;">Cargando...</td></tr>
-        </tbody>
-      </table>
+    <div class="season-selector-container">
+      <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Temporada:</label>
+      <select id="select-recep-temp" class="season-selector" onchange="renderizarRecepciones()">
+        <option value="2026-2027" selected>2026-2027 (Actual)</option>
+        <option value="2025-2026">2025-2026</option>
+        <option value="2024-2025">2024-2025</option>
+      </select>
+    </div>
+
+    <div class="kpi-card-centered" style="border-top-color: var(--green);">
+      <div class="kpi-title">Total Recepcionado Temporada</div>
+      <div class="kpi-value" style="color:var(--green);" id="recep-kpi-ton">-- t</div>
+      <div class="kpi-sub" id="recep-kpi-sub">-- recepciones | Especie: --</div>
+    </div>
+
+    <div class="subnav-tabs">
+      <button class="subnav-btn active" onclick="cambiarSubRecep('producto', this)">Por Producto (t)</button>
+      <button class="subnav-btn" onclick="cambiarSubRecep('productor', this)">Por Productor (t)</button>
+    </div>
+
+    <input type="text" class="search-box" id="buscar-recepcion" placeholder="🔍 Filtrar producto o productor..." onkeyup="filtrarRecepciones()">
+
+    <div class="table-container" id="contenedor-tabla-recepcion">
+      <!-- Tabla producto o productor -->
     </div>
   </div>
 
-  <!-- PESTAÑA 3: SALDO DE BANDEJAS -->
+  <!-- ==================== PESTAÑA 3: BANDEJAS ==================== -->
   <div id="tab-bandejas" class="content-section">
-    <input type="text" class="search-box" id="buscar-productor" placeholder="🔍 Buscar productor o envase..." onkeyup="filtrarBandejas()">
-    <div class="table-container">
-      <div class="table-title">Saldos Netos por Productor (2026-2027)</div>
-      <table>
-        <thead>
-          <tr>
-            <th>Productor / Envase</th>
-            <th>Entregadas</th>
-            <th>Recibidas</th>
-            <th>Saldo</th>
-          </tr>
-        </thead>
-        <tbody id="tabla-bandejas-body">
-          <tr><td colspan="4" style="text-align: center;">Cargando...</td></tr>
-        </tbody>
-      </table>
+    <div class="subnav-tabs">
+      <button class="subnav-btn active" onclick="cambiarSubBandejas('resumen', this)">Por Tipo de Bandeja</button>
+      <button class="subnav-btn" onclick="cambiarSubBandejas('detalle', this)">Detalle por Productor</button>
+    </div>
+
+    <!-- Vista 1: Por Tipo de Bandeja -->
+    <div id="bandejas-vista-resumen">
+      <div class="table-container">
+        <div class="table-title">Resumen por Tipo de Envase (Temporada 2026-2027)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Tipo de Envase</th>
+              <th>Entregadas</th>
+              <th>Recibidas</th>
+              <th>Saldo</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-bandejas-tipo"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Vista 2: Detalle por Productor con Filtro de Envase -->
+    <div id="bandejas-vista-detalle" style="display:none;">
+      <div class="season-selector-container">
+        <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Envase:</label>
+        <select id="select-filtro-envase" class="season-selector" onchange="filtrarBandejasDetalle()">
+          <option value="TODOS">Todos los tipos de envase</option>
+          <option value="Bandejas Berries">Bandejas Berries</option>
+          <option value="Bandejas 3/4">Bandejas 3/4</option>
+          <option value="Bandejas Arandaneras">Bandejas Arandaneras</option>
+          <option value="Bandejas Frutilleras 3/8">Bandejas Frutilleras 3/8</option>
+        </select>
+      </div>
+
+      <input type="text" class="search-box" id="buscar-bandeja-prod" placeholder="🔍 Buscar productor..." onkeyup="filtrarBandejasDetalle()">
+
+      <div class="table-container">
+        <div class="table-title">Saldos Netos por Productor</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Productor / Envase</th>
+              <th>Entregadas</th>
+              <th>Recibidas</th>
+              <th>Saldo</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-bandejas-prod"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -292,22 +240,22 @@
     // ========================================================
     // ⚠️ REEMPLAZA ESTA URL CON TU ENLACE DE APPS SCRIPT (/exec)
     // ========================================================
-    const API_URL = 'https://script.google.com/macros/s/AKfycbxavc7J66XlgdGrnoLSveLI2Ga3ny4ZFwOhwgZVfWmoeI2Z6wNTKkUff0oQKbpkwwo/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxGtaDp3qulvPaxYoBgKBmE6XoGZkoAiy_Y2Ve3WkNZybhPrv4q33KA1FYhvZnLpNw/exec';
 
     let datosGlobales = null;
+    let matrizRendActiva = 'm2';
+    let subRecepActiva = 'producto';
 
-    function verPestaña(pestañaId) {
-      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-      document.querySelectorAll('.content-section').forEach(sec => sec.classList.remove('active'));
-
+    function cambiarPestañaPrincipal(id) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
       event.target.closest('.tab-btn').classList.add('active');
-      document.getElementById('tab-' + pestañaId).classList.add('active');
+      document.getElementById('tab-' + id).classList.add('active');
     }
 
     function actualizarEstadoRed() {
       const statusBar = document.getElementById('status-bar');
       const statusText = document.getElementById('status-text');
-
       if (navigator.onLine) {
         statusBar.className = 'status-bar status-online';
         statusText.innerHTML = '<i class="fa-solid fa-circle-check"></i> En Línea';
@@ -331,18 +279,16 @@
       }
 
       try {
-        const respuesta = await fetch(API_URL);
-        const json = await respuesta.json();
-
+        const res = await fetch(API_URL);
+        const json = await res.json();
         if (json.status === 'success') {
           datosGlobales = json.data;
-          localStorage.setItem('petroval_planta_cache', JSON.stringify(datosGlobales));
-          localStorage.setItem('petroval_planta_time', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-
-          renderizarPantalla(datosGlobales, localStorage.getItem('petroval_planta_time'));
+          localStorage.setItem('petroval_v2_cache', JSON.stringify(datosGlobales));
+          localStorage.setItem('petroval_v2_time', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          renderizarTodo(datosGlobales, localStorage.getItem('petroval_v2_time'));
         }
-      } catch (err) {
-        console.warn('Error al conectar. Cargando respaldo local.', err);
+      } catch (e) {
+        console.warn('Error al conectar, usando respaldo', e);
         cargarDesdeCache();
       } finally {
         icon.classList.remove('fa-spin');
@@ -351,110 +297,216 @@
     }
 
     function cargarDesdeCache() {
-      const cache = localStorage.getItem('petroval_planta_cache');
-      const time = localStorage.getItem('petroval_planta_time') || '--:--';
-
+      const cache = localStorage.getItem('petroval_v2_cache');
+      const time = localStorage.getItem('petroval_v2_time') || '--:--';
       if (cache) {
         datosGlobales = JSON.parse(cache);
-        renderizarPantalla(datosGlobales, time + ' (Guardado)');
-      } else {
-        document.getElementById('tabla-rendimiento-body').innerHTML = '<tr><td colspan="4" style="text-align:center;">Sin datos guardados. Conéctate a internet una vez.</td></tr>';
+        renderizarTodo(datosGlobales, time + ' (Guardado)');
       }
     }
 
-    function renderizarPantalla(data, hora) {
+    function renderizarTodo(data, hora) {
       document.getElementById('last-update').textContent = 'Corte: ' + hora;
-
-      // 1. KPIs
-      document.getElementById('kpi-rend-global').textContent = data.kpis.rendimientoGlobal;
-      document.getElementById('kpi-ton-resumen').textContent = `Entrada: ${data.kpis.entradaTon} t | Terminado: ${data.kpis.terminadoTon} t`;
-      document.getElementById('kpi-merma').textContent = data.kpis.mermaTotal;
-      document.getElementById('kpi-reproceso').textContent = data.kpis.tasaReproceso;
-
-      // 2. Tabla Rendimientos
-      const tbodyRend = document.getElementById('tabla-rendimiento-body');
-      tbodyRend.innerHTML = '';
-      data.rendimientoEspecies.forEach(esp => {
-        tbodyRend.innerHTML += `
-          <tr>
-            <td><strong>${esp.especie}</strong></td>
-            <td>${esp.entradaTon}</td>
-            <td>${esp.ptConformeTon}</td>
-            <td><span class="badge ${parseFloat(esp.rendimiento) >= 80 ? 'badge-green' : 'badge-yellow'}">${esp.rendimiento}</span></td>
-          </tr>
-        `;
-      });
-
-      // 3. Tabla Kilos
-      const tbodyKilos = document.getElementById('tabla-kilos-body');
-      tbodyKilos.innerHTML = '';
-      data.temporadasKilos.forEach(temp => {
-        tbodyKilos.innerHTML += `
-          <tr>
-            <td><strong>${temp.temporada}</strong><br><small style="color:var(--text-muted)">${temp.estado}</small></td>
-            <td>${temp.kilos} kg</td>
-            <td>${temp.especiePrincipal}</td>
-          </tr>
-        `;
-      });
-
-      renderizarBandejas(data.saldoBandejas);
+      renderizarRendimiento();
+      renderizarRecepciones();
+      renderizarBandejas();
     }
 
-    function renderizarBandejas(lista) {
-      const tbodyBandejas = document.getElementById('tabla-bandejas-body');
-      tbodyBandejas.innerHTML = '';
-      lista.forEach(item => {
-        const saldoNum = parseInt(item.saldoNeto) || 0;
-        const badgeColor = saldoNum > 0 ? 'badge-red' : (saldoNum < 0 ? 'badge-green' : 'badge-yellow');
+    // 1. Lógica Rendimiento
+    function cambiarMatrizRend(matrizId, btn) {
+      matrizRendActiva = matrizId;
+      document.querySelectorAll('#tab-rendimiento .subnav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderizarRendimiento();
+    }
 
-        tbodyBandejas.innerHTML += `
+    function renderizarRendimiento() {
+      if (!datosGlobales || !datosGlobales.rendimiento) return;
+      const temp = document.getElementById('select-rend-temp').value;
+      const dataTemp = datosGlobales.rendimiento[temp];
+      if (!dataTemp) return;
+
+      document.getElementById('rend-kpi-global').textContent = dataTemp.kpis.rendimientoGlobal;
+      document.getElementById('rend-kpi-ton').textContent = `Entrada: ${dataTemp.kpis.entradaTon} t | Terminado: ${dataTemp.kpis.terminadoTon} t`;
+      document.getElementById('rend-kpi-merma').textContent = dataTemp.kpis.mermaTotal;
+      document.getElementById('rend-kpi-reproceso').textContent = dataTemp.kpis.tasaReproceso;
+
+      const container = document.getElementById('contenedor-matriz-rend');
+      let html = '';
+
+      if (matrizRendActiva === 'm2') {
+        html = `
+          <div class="table-title">Matriz 2: Por Materia Prima (${temp})</div>
+          <table>
+            <thead><tr><th>Especie</th><th>Entrada (t)</th><th>PT (t)</th><th>% Rend</th></tr></thead>
+            <tbody>
+              ${dataTemp.matriz2.map(r => `<tr><td><strong>${r.especie}</strong></td><td>${r.entradaTon}</td><td>${r.ptTon}</td><td><span class="badge ${parseFloat(r.rendPT)>=80?'badge-green':'badge-yellow'}">${r.rendPT}</span></td></tr>`).join('')}
+            </tbody>
+          </table>`;
+      } else if (matrizRendActiva === 'm1') {
+        html = `
+          <div class="table-title">Matriz 1: Por Etapa de Proceso (${temp})</div>
+          <table>
+            <thead><tr><th>Etapa / Línea</th><th>Salida (t)</th><th>Merma (t)</th><th>% Rend</th></tr></thead>
+            <tbody>
+              ${dataTemp.matriz1.map(r => `<tr><td><strong>${r.etapa}</strong><br><small style="color:var(--text-muted)">${r.linea}</small></td><td>${r.salidaTon}</td><td>${r.mermaTon}</td><td><span class="badge ${parseFloat(r.rend)>=95?'badge-green':'badge-yellow'}">${r.rend}</span></td></tr>`).join('')}
+            </tbody>
+          </table>`;
+      } else if (matrizRendActiva === 'm3') {
+        html = `
+          <div class="table-title">Matriz 3: Por Productor (${temp})</div>
+          <table>
+            <thead><tr><th>Productor / MP</th><th>Recep (t)</th><th>PT (t)</th><th>% Rend</th></tr></thead>
+            <tbody>
+              ${dataTemp.matriz3.map(r => `<tr><td><strong>${r.productor}</strong><br><small style="color:var(--text-muted)">${r.materiaPrima}</small></td><td>${r.recepTon}</td><td>${r.ptTon}</td><td><span class="badge badge-green">${r.rend}</span></td></tr>`).join('')}
+            </tbody>
+          </table>`;
+      } else if (matrizRendActiva === 'm4') {
+        html = `
+          <div class="table-title">Matriz 4: Evolución Mensual (${temp})</div>
+          <table>
+            <thead><tr><th>Mes</th><th>Entrada (t)</th><th>PT (t)</th><th>% Rend</th></tr></thead>
+            <tbody>
+              ${dataTemp.matriz4.map(r => `<tr><td><strong>${r.mes}</strong></td><td>${r.entradaTon}</td><td>${r.ptTon}</td><td><span class="badge badge-green">${r.rendPT}</span></td></tr>`).join('')}
+            </tbody>
+          </table>`;
+      } else if (matrizRendActiva === 'm5') {
+        html = `
+          <div class="table-title">Matriz 5: Subproductos Valorizables (${temp})</div>
+          <table>
+            <thead><tr><th>Especie</th><th>Entrada (t)</th><th>Subprod (t)</th><th>% Rend Útil</th></tr></thead>
+            <tbody>
+              ${dataTemp.matriz5.map(r => `<tr><td><strong>${r.especie}</strong></td><td>${r.entradaTon}</td><td>${r.totalSubprodTon}</td><td><span class="badge badge-green">${r.rendUtil}</span></td></tr>`).join('')}
+            </tbody>
+          </table>`;
+      }
+      container.innerHTML = html;
+    }
+
+    // 2. Lógica Recepciones
+    function cambiarSubRecep(tipo, btn) {
+      subRecepActiva = tipo;
+      document.querySelectorAll('#tab-recepcion .subnav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderizarRecepciones();
+    }
+
+    function renderizarRecepciones() {
+      if (!datosGlobales || !datosGlobales.recepciones) return;
+      const temp = document.getElementById('select-recep-temp').value;
+      const resumen = datosGlobales.recepciones.resumen[temp];
+
+      if (resumen) {
+        document.getElementById('recep-kpi-ton').textContent = `${resumen.toneladas} t`;
+        document.getElementById('recep-kpi-sub').textContent = `${resumen.recepciones} recepciones | ${resumen.especiePrinc}`;
+      }
+
+      filtrarRecepciones();
+    }
+
+    function filtrarRecepciones() {
+      const temp = document.getElementById('select-recep-temp').value;
+      const query = document.getElementById('buscar-recepcion').value.toLowerCase();
+      const container = document.getElementById('contenedor-tabla-recepcion');
+
+      if (subRecepActiva === 'producto') {
+        const lista = (datosGlobales.recepciones.porProducto[temp] || []).filter(p => p.especie.toLowerCase().includes(query));
+        container.innerHTML = `
+          <div class="table-title">Detalle por Producto en Toneladas (${temp})</div>
+          <table>
+            <thead><tr><th>Especie / MP</th><th>Tarjas</th><th>Toneladas (t)</th><th>Part. %</th></tr></thead>
+            <tbody>
+              ${lista.map(r => `<tr><td><strong>${r.especie}</strong></td><td>${r.tarjas}</td><td><strong style="color:var(--primary);">${r.toneladas} t</strong></td><td>${r.participacion}</td></tr>`).join('')}
+            </tbody>
+          </table>`;
+      } else {
+        const lista = (datosGlobales.recepciones.porProductor[temp] || []).filter(p => p.productor.toLowerCase().includes(query) || p.materiaPrima.toLowerCase().includes(query));
+        container.innerHTML = `
+          <div class="table-title">Detalle por Productor en Toneladas (${temp})</div>
+          <table>
+            <thead><tr><th>Productor / Materia Prima</th><th>Toneladas (t)</th></tr></thead>
+            <tbody>
+              ${lista.map(r => `<tr><td><strong>${r.productor}</strong><br><small style="color:var(--text-muted)">${r.materiaPrima}</small></td><td><strong style="color:var(--primary); font-size:0.9rem;">${r.toneladas} t</strong></td></tr>`).join('')}
+            </tbody>
+          </table>`;
+      }
+    }
+
+    // 3. Lógica Bandejas
+    function cambiarSubBandejas(vista, btn) {
+      document.querySelectorAll('#tab-bandejas .subnav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (vista === 'resumen') {
+        document.getElementById('bandejas-vista-resumen').style.display = 'block';
+        document.getElementById('bandejas-vista-detalle').style.display = 'none';
+      } else {
+        document.getElementById('bandejas-vista-resumen').style.display = 'none';
+        document.getElementById('bandejas-vista-detalle').style.display = 'block';
+      }
+    }
+
+    function renderizarBandejas() {
+      if (!datosGlobales || !datosGlobales.bandejas) return;
+
+      // Resumen por tipo de bandeja
+      const tbodyTipo = document.getElementById('tbody-bandejas-tipo');
+      tbodyTipo.innerHTML = datosGlobales.bandejas.porTipo.map(item => {
+        const saldo = parseInt(item.saldoNeto) || 0;
+        const color = saldo > 0 ? 'badge-red' : (saldo < 0 ? 'badge-green' : 'badge-yellow');
+        return `
+          <tr>
+            <td><strong>${item.tipoEnvase}</strong><br><small style="color:var(--text-muted)">${item.producto}</small></td>
+            <td>${item.entregadas}</td>
+            <td>${item.recibidas}</td>
+            <td><span class="badge ${color}">${item.saldoNeto}</span></td>
+          </tr>`;
+      }).join('');
+
+      filtrarBandejasDetalle();
+    }
+
+    function filtrarBandejasDetalle() {
+      if (!datosGlobales || !datosGlobales.bandejas) return;
+      const filtroEnvase = document.getElementById('select-filtro-envase').value;
+      const query = document.getElementById('buscar-bandeja-prod').value.toLowerCase();
+
+      const lista = datosGlobales.bandejas.porProductor.filter(b => {
+        const matchEnvase = (filtroEnvase === 'TODOS') || b.tipoEnvase.toLowerCase().includes(filtroEnvase.toLowerCase());
+        const matchText = b.productor.toLowerCase().includes(query) || b.tipoEnvase.toLowerCase().includes(query);
+        return matchEnvase && matchText;
+      });
+
+      const tbodyProd = document.getElementById('tbody-bandejas-prod');
+      tbodyProd.innerHTML = lista.map(item => {
+        const saldo = parseInt(item.saldoNeto) || 0;
+        const color = saldo > 0 ? 'badge-red' : (saldo < 0 ? 'badge-green' : 'badge-yellow');
+        return `
           <tr>
             <td><strong>${item.productor}</strong><br><small style="color:var(--text-muted)">${item.tipoEnvase}</small></td>
             <td>${item.entregadas}</td>
             <td>${item.recibidas}</td>
-            <td><span class="badge ${badgeColor}">${item.saldoNeto}</span></td>
-          </tr>
-        `;
-      });
+            <td><span class="badge ${color}">${item.saldoNeto}</span></td>
+          </tr>`;
+      }).join('');
     }
 
-    function filtrarBandejas() {
-      const query = document.getElementById('buscar-productor').value.toLowerCase();
-      if (!datosGlobales || !datosGlobales.saldoBandejas) return;
-
-      const filtrados = datosGlobales.saldoBandejas.filter(b => 
-        b.productor.toLowerCase().includes(query) || b.tipoEnvase.toLowerCase().includes(query)
-      );
-      renderizarBandejas(filtrados);
-    }
-
-    // Registro Service Worker (PWA Offline)
+    // Service Worker PWA
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js')
-        .then(() => console.log('Service Worker activo'))
-        .catch(err => console.error('Error SW:', err));
+      navigator.serviceWorker.register('./sw.js').catch(err => console.error(err));
     }
 
-    // Instalación en Celular
     let deferredPrompt;
-    const installBanner = document.getElementById('install-banner');
-    const btnInstall = document.getElementById('btn-install');
-
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      installBanner.style.display = 'flex';
+      document.getElementById('install-banner').style.display = 'flex';
     });
 
-    btnInstall.addEventListener('click', async () => {
+    document.getElementById('btn-install').addEventListener('click', async () => {
       if (deferredPrompt) {
         deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === 'accepted') {
-          installBanner.style.display = 'none';
-        }
         deferredPrompt = null;
+        document.getElementById('install-banner').style.display = 'none';
       }
     });
 
