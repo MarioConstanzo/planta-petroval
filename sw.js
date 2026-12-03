@@ -1,4 +1,4 @@
-const CACHE_NAME = 'petroval-app-v1';
+const CACHE_NAME = 'petroval-planta-v2'; // <--- Cambiado de v1 a v2
 const ASSETS = [
   './',
   './index.html',
@@ -26,7 +26,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.url.includes('script.google.com')) {
-    return; // Las peticiones a la API las maneja la app directamente
+    return; // La conexión de datos la maneja directamente index.html
   }
   e.respondWith(
     caches.match(e.request).then((response) => response || fetch(e.request))
