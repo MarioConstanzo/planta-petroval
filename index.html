@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Planta Petroval - Control</title>
+  <meta name="theme-color" content="#1e3a8a">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #3b82f6;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --green: #10b981;
+      --red: #ef4444;
+      --orange: #f59e0b;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background-color: var(--bg); color: var(--text-main); padding-bottom: 70px; }
+
+    /* Barra Superior */
+    header { background: var(--primary); color: white; padding: 16px 20px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 1.15rem; font-weight: 700; }
+    header .subtitle { font-size: 0.75rem; opacity: 0.85; }
+    .btn-sync { background: rgba(255,255,255,0.2); border: none; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; }
+    .btn-sync:active { transform: scale(0.9); }
+
+    /* Banner de Estado de Conexión */
+    .status-bar { padding: 8px 16px; font-size: 0.75rem; display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+    .status-online { background: #d1fae5; color: #065f46; border-bottom: 1px solid #a7f3d0; }
+    .status-offline { background: #fee2e2; color: #991b1b; border-bottom: 1px solid #fecaca; }
+
+    /* Pestañas de Navegación */
+    .tabs { display: flex; background: white; border-bottom: 1px solid var(--border); position: sticky; top: 68px; z-index: 90; }
+    .tab-btn { flex: 1; padding: 12px 6px; text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; }
+    .tab-btn.active { color: var(--primary-light); border-bottom-color: var(--primary-light); }
+
+    .content-section { display: none; padding: 16px; }
+    .content-section.active { display: block; }
+
+    /* Tarjetas de Métricas (KPIs) */
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .kpi-card { background: white; padding: 14px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .kpi-card.full-width { grid-column: span 2; }
+    .kpi-title { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; margin-bottom: 4px; }
+    .kpi-value { font-size: 1.4rem; font-weight: 800; color: var(--primary); }
+    .kpi-sub { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* Tablas Estilizadas para Celular */
+    .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; margin-top: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .table-title { padding: 12px 16px; font-size: 0.85rem; font-weight: 700; background: #f1f5f9; border-bottom: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th { background: #f8fafc; padding: 10px 12px; text-align: left; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: 700; }
+    .badge-green { background: #d1fae5; color: #065f46; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+
+    /* Buscador */
+    .search-box { width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.85rem; margin-bottom: 12px; outline: none; }
+    .search-box:focus { border-color: var(--primary-light); }
+  </style>
+</head>
+<body>
+
+  <!-- Encabezado -->
+  <header>
+    <div>
+      <h1>Planta Petroval</h1>
+      <div class="subtitle">Panel de Control Operativo</div>
+    </div>
+    <button class="btn-sync" onclick="sincronizarDatos()" title="Sincronizar">
+      <i class="fa-solid fa-rotate" id="sync-icon"></i>
+    </button>
+  </header>
+
+  <!-- Barra de Conexión / Offline -->
+  <div id="status-bar" class="status-bar status-online">
+    <span id="status-text"><i class="fa-solid fa-circle-check"></i> Conectado</span>
+    <span id="last-update">Actualizado: --:--</span>
+  </div>
+
+  <!-- Pestañas -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="verPestaña('rendimiento')">Rendimientos</button>
+    <button class="tab-btn" onclick="verPestaña('recepcion')">Recepciones</button>
+    <button class="tab-btn" onclick="verPestaña('bandejas')">Bandejas</button>
+  </div>
+
+  <!-- PESTAÑA 1: RENDIMIENTOS -->
+  <div id="tab-rendimiento" class="content-section active">
+    <div class="kpi-grid">
+      <div class="kpi-card full-width">
+        <div class="kpi-title">Rendimiento Global PT</div>
+        <div class="kpi-value" id="kpi-rend-global">--%</div>
+        <div class="kpi-sub" id="kpi-ton-resumen">Entrada: -- t | Terminado: -- t</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Merma / Desecho</div>
+        <div class="kpi-value" style="color: var(--red);" id="kpi-merma">--%</div>
+        <div class="kpi-sub">Pérdida sobre entrada</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Tasa Reproceso</div>
+        <div class="kpi-value" style="color: var(--orange);" id="kpi-reproceso">--%</div>
+        <div class="kpi-sub">Promedio temporada</div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Rendimiento por Materia Prima (2026-2027)</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Especie</th>
+            <th>Entrada (t)</th>
+            <th>PT (t)</th>
+            <th>% Rend.</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-rendimiento-body">
+          <tr><td colspan="4" style="text-align: center;">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 2: RECEPCIONES -->
+  <div id="tab-recepcion" class="content-section">
+    <div class="table-container">
+      <div class="table-title">Histórico de Recepciones por Temporada</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Temporada</th>
+            <th>Kilos Totales</th>
+            <th>Especie Princ.</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-kilos-body">
+          <tr><td colspan="3" style="text-align: center;">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 3: SALDO DE BANDEJAS -->
+  <div id="tab-bandejas" class="content-section">
+    <input type="text" class="search-box" id="buscar-productor" placeholder="🔍 Buscar productor o envase..." onkeyup="filtrarBandejas()">
+    <div class="table-container">
+      <div class="table-title">Saldos Netos por Productor (2026-2027)</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Productor / Envase</th>
+            <th>Entregadas</th>
+            <th>Recibidas</th>
+            <th>Saldo</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-bandejas-body">
+          <tr><td colspan="4" style="text-align: center;">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // URL DE TU APPS SCRIPT PUBLICADO (Paso 1)
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxavc7J66XlgdGrnoLSveLI2Ga3ny4ZFwOhwgZVfWmoeI2Z6wNTKkUff0oQKbpkwwo/exec';
+
+    let datosGlobales = null;
+
+    // Control de navegación entre pestañas
+    function verPestaña(pestañaId) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.content-section').forEach(sec => sec.classList.remove('active'));
+
+      event.target.classList.add('active');
+      document.getElementById('tab-' + pestañaId).classList.add('active');
+    }
+
+    // Comprobación de estado de red
+    function actualizarEstadoRed() {
+      const statusBar = document.getElementById('status-bar');
+      const statusText = document.getElementById('status-text');
+
+      if (navigator.onLine) {
+        statusBar.className = 'status-bar status-online';
+        statusText.innerHTML = '<i class="fa-solid fa-circle-check"></i> En Línea';
+      } else {
+        statusBar.className = 'status-bar status-offline';
+        statusText.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Modo Sin Señal (Planta)';
+      }
+    }
+
+    window.addEventListener('online', actualizarEstadoRed);
+    window.addEventListener('offline', actualizarEstadoRed);
+
+    // Cargar datos (Desde API o Caché Local)
+    async function sincronizarDatos() {
+      const icon = document.getElementById('sync-icon');
+      icon.classList.add('fa-spin');
+
+      if (!navigator.onLine) {
+        cargarDesdeCache();
+        icon.classList.remove('fa-spin');
+        return;
+      }
+
+      try {
+        const respuesta = await fetch(API_URL);
+        const json = await respuesta.json();
+
+        if (json.status === 'success') {
+          datosGlobales = json.data;
+          // Guardar en la memoria local del teléfono
+          localStorage.setItem('petroval_planta_cache', JSON.stringify(datosGlobales));
+          localStorage.setItem('petroval_planta_time', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+
+          renderizarPantalla(datosGlobales, localStorage.getItem('petroval_planta_time'));
+        }
+      } catch (err) {
+        console.warn('Error al conectar. Cargando caché local.', err);
+        cargarDesdeCache();
+      } finally {
+        icon.classList.remove('fa-spin');
+        actualizarEstadoRed();
+      }
+    }
+
+    function cargarDesdeCache() {
+      const cache = localStorage.getItem('petroval_planta_cache');
+      const time = localStorage.getItem('petroval_planta_time') || '--:--';
+
+      if (cache) {
+        datosGlobales = JSON.parse(cache);
+        renderizarPantalla(datosGlobales, time + ' (Guardado)');
+      } else {
+        document.getElementById('tabla-rendimiento-body').innerHTML = '<tr><td colspan="4" style="text-align:center;">Sin datos guardados. Conéctate a internet una vez.</td></tr>';
+      }
+    }
+
+    // Renderizar datos en las tablas y tarjetas
+    function renderizarPantalla(data, hora) {
+      document.getElementById('last-update').textContent = 'Corte: ' + hora;
+
+      // 1. KPIs
+      document.getElementById('kpi-rend-global').textContent = data.kpis.rendimientoGlobal;
+      document.getElementById('kpi-ton-resumen').textContent = `Entrada: ${data.kpis.entradaTon} t | Terminado: ${data.kpis.terminadoTon} t`;
+      document.getElementById('kpi-merma').textContent = data.kpis.mermaTotal;
+      document.getElementById('kpi-reproceso').textContent = data.kpis.tasaReproceso;
+
+      // 2. Tabla Rendimientos
+      const tbodyRend = document.getElementById('tabla-rendimiento-body');
+      tbodyRend.innerHTML = '';
+      data.rendimientoEspecies.forEach(esp => {
+        tbodyRend.innerHTML += `
+          <tr>
+            <td><strong>${esp.especie}</strong></td>
+            <td>${esp.entradaTon}</td>
+            <td>${esp.ptConformeTon}</td>
+            <td><span class="badge ${parseFloat(esp.rendimiento) >= 80 ? 'badge-green' : 'badge-yellow'}">${esp.rendimiento}</span></td>
+          </tr>
+        `;
+      });
+
+      // 3. Tabla Kilos
+      const tbodyKilos = document.getElementById('tabla-kilos-body');
+      tbodyKilos.innerHTML = '';
+      data.temporadasKilos.forEach(temp => {
+        tbodyKilos.innerHTML += `
+          <tr>
+            <td><strong>${temp.temporada}</strong><br><small style="color:var(--text-muted)">${temp.estado}</small></td>
+            <td>${temp.kilos} kg</td>
+            <td>${temp.especiePrincipal}</td>
+          </tr>
+        `;
+      });
+
+      // 4. Tabla Bandejas
+      renderizarBandejas(data.saldoBandejas);
+    }
+
+    function renderizarBandejas(lista) {
+      const tbodyBandejas = document.getElementById('tabla-bandejas-body');
+      tbodyBandejas.innerHTML = '';
+      lista.forEach(item => {
+        const saldoNum = parseInt(item.saldoNeto) || 0;
+        const badgeColor = saldoNum > 0 ? 'badge-red' : (saldoNum < 0 ? 'badge-green' : 'badge-yellow');
+
+        tbodyBandejas.innerHTML += `
+          <tr>
+            <td><strong>${item.productor}</strong><br><small style="color:var(--text-muted)">${item.tipoEnvase}</small></td>
+            <td>${item.entregadas}</td>
+            <td>${item.recibidas}</td>
+            <td><span class="badge ${badgeColor}">${item.saldoNeto}</span></td>
+          </tr>
+        `;
+      });
+    }
+
+    function filtrarBandejas() {
+      const query = document.getElementById('buscar-productor').value.toLowerCase();
+      if (!datosGlobales || !datosGlobales.saldoBandejas) return;
+
+      const filtrados = datosGlobales.saldoBandejas.filter(b => 
+        b.productor.toLowerCase().includes(query) || b.tipoEnvase.toLowerCase().includes(query)
+      );
+      renderizarBandejas(filtrados);
+    }
+
+    // Inicialización automática
+    actualizarEstadoRed();
+    sincronizarDatos();
+  </script>
+</body>
+</html>
