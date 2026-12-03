@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Planta Petroval - Control</title>
+  <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1e3a8a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
@@ -22,6 +23,10 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     body { background-color: var(--bg); color: var(--text-main); padding-bottom: 70px; }
+
+    /* Banner para Instalar en Pantalla Principal */
+    #install-banner { display: none; background: #2563eb; color: white; padding: 12px 16px; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 600; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    #btn-install { background: white; color: #2563eb; border: none; padding: 6px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
 
     /* Barra Superior */
     header { background: var(--primary); color: white; padding: 16px 20px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; justify-content: space-between; align-items: center; }
@@ -51,7 +56,7 @@
     .kpi-value { font-size: 1.4rem; font-weight: 800; color: var(--primary); }
     .kpi-sub { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
 
-    /* Tablas Estilizadas para Celular */
+    /* Tablas Estilizadas */
     .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; margin-top: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
     .table-title { padding: 12px 16px; font-size: 0.85rem; font-weight: 700; background: #f1f5f9; border-bottom: 1px solid var(--border); }
     table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
@@ -69,6 +74,12 @@
   </style>
 </head>
 <body>
+
+  <!-- Botón Inteligente de Instalación -->
+  <div id="install-banner">
+    <span>📲 Instalar app en este celular</span>
+    <button id="btn-install">Instalar</button>
+  </div>
 
   <!-- Encabezado -->
   <header>
@@ -173,12 +184,13 @@
   </div>
 
   <script>
-    // URL DE TU APPS SCRIPT PUBLICADO (Paso 1)
+    // ========================================================
+    // ⚠️ REEMPLAZA ESTA URL CON TU ENLACE DE APPS SCRIPT (/exec)
+    // ========================================================
     const API_URL = 'https://script.google.com/macros/s/AKfycbxavc7J66XlgdGrnoLSveLI2Ga3ny4ZFwOhwgZVfWmoeI2Z6wNTKkUff0oQKbpkwwo/exec';
 
     let datosGlobales = null;
 
-    // Control de navegación entre pestañas
     function verPestaña(pestañaId) {
       document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
       document.querySelectorAll('.content-section').forEach(sec => sec.classList.remove('active'));
@@ -187,7 +199,6 @@
       document.getElementById('tab-' + pestañaId).classList.add('active');
     }
 
-    // Comprobación de estado de red
     function actualizarEstadoRed() {
       const statusBar = document.getElementById('status-bar');
       const statusText = document.getElementById('status-text');
@@ -204,7 +215,6 @@
     window.addEventListener('online', actualizarEstadoRed);
     window.addEventListener('offline', actualizarEstadoRed);
 
-    // Cargar datos (Desde API o Caché Local)
     async function sincronizarDatos() {
       const icon = document.getElementById('sync-icon');
       icon.classList.add('fa-spin');
@@ -221,14 +231,13 @@
 
         if (json.status === 'success') {
           datosGlobales = json.data;
-          // Guardar en la memoria local del teléfono
           localStorage.setItem('petroval_planta_cache', JSON.stringify(datosGlobales));
           localStorage.setItem('petroval_planta_time', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
 
           renderizarPantalla(datosGlobales, localStorage.getItem('petroval_planta_time'));
         }
       } catch (err) {
-        console.warn('Error al conectar. Cargando caché local.', err);
+        console.warn('Error al conectar. Cargando respaldo local.', err);
         cargarDesdeCache();
       } finally {
         icon.classList.remove('fa-spin');
@@ -248,17 +257,14 @@
       }
     }
 
-    // Renderizar datos en las tablas y tarjetas
     function renderizarPantalla(data, hora) {
       document.getElementById('last-update').textContent = 'Corte: ' + hora;
 
-      // 1. KPIs
       document.getElementById('kpi-rend-global').textContent = data.kpis.rendimientoGlobal;
       document.getElementById('kpi-ton-resumen').textContent = `Entrada: ${data.kpis.entradaTon} t | Terminado: ${data.kpis.terminadoTon} t`;
       document.getElementById('kpi-merma').textContent = data.kpis.mermaTotal;
       document.getElementById('kpi-reproceso').textContent = data.kpis.tasaReproceso;
 
-      // 2. Tabla Rendimientos
       const tbodyRend = document.getElementById('tabla-rendimiento-body');
       tbodyRend.innerHTML = '';
       data.rendimientoEspecies.forEach(esp => {
@@ -272,7 +278,6 @@
         `;
       });
 
-      // 3. Tabla Kilos
       const tbodyKilos = document.getElementById('tabla-kilos-body');
       tbodyKilos.innerHTML = '';
       data.temporadasKilos.forEach(temp => {
@@ -285,7 +290,6 @@
         `;
       });
 
-      // 4. Tabla Bandejas
       renderizarBandejas(data.saldoBandejas);
     }
 
@@ -317,7 +321,35 @@
       renderizarBandejas(filtrados);
     }
 
-    // Inicialización automática
+    // Registro Service Worker (PWA Offline)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => console.log('Service Worker activo'))
+        .catch(err => console.error('Error SW:', err));
+    }
+
+    // Instalación en Celular
+    let deferredPrompt;
+    const installBanner = document.getElementById('install-banner');
+    const btnInstall = document.getElementById('btn-install');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBanner.style.display = 'flex';
+    });
+
+    btnInstall.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          installBanner.style.display = 'none';
+        }
+        deferredPrompt = null;
+      }
+    });
+
     actualizarEstadoRed();
     sincronizarDatos();
   </script>
