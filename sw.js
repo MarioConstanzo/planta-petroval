@@ -1,11 +1,11 @@
-const CACHE_NAME = 'petroval-planta-v3'; // <--- Cambiado de v2 a v3
+const CACHE_NAME = 'petroval-planta-v4'; // <--- Incrementado a v4 para forzar actualización
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './logo-petroval.jpg',
-  './icon-192.png',  // <--- Agregado
-  './icon-512.png',  // <--- Agregado
+  './icon-192.png',
+  './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css'
 ];
 
