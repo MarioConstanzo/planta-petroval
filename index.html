@@ -75,6 +75,7 @@
     .badge-yellow { background: #fef3c7; color: #92400e; }
 
     .search-box { width: 100%; padding: 10px 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.85rem; margin-bottom: 10px; outline: none; }
+    .alerta-error { background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 10px; margin-bottom: 12px; font-size: 0.8rem; display: none; }
   </style>
 </head>
 <body>
@@ -100,7 +101,6 @@
     <span id="last-update">Corte: --:--</span>
   </div>
 
-  <!-- Pestañas Principales -->
   <div class="tabs">
     <button class="tab-btn active" onclick="cambiarPestañaPrincipal('rendimiento')"><i class="fa-solid fa-chart-line"></i> Rendimiento</button>
     <button class="tab-btn" onclick="cambiarPestañaPrincipal('recepcion')"><i class="fa-solid fa-truck-ramp-box"></i> Recepciones</button>
@@ -109,6 +109,8 @@
 
   <!-- ==================== PESTAÑA 1: RENDIMIENTO ==================== -->
   <div id="tab-rendimiento" class="content-section active">
+    <div id="box-error" class="alerta-error"></div>
+
     <div class="season-selector-container">
       <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Temporada:</label>
       <select id="select-rend-temp" class="season-selector" onchange="renderizarRendimiento()">
@@ -118,7 +120,6 @@
       </select>
     </div>
 
-    <!-- KPI Global Centrado -->
     <div class="kpi-card-centered">
       <div class="kpi-title">Rendimiento Global PT</div>
       <div class="kpi-value" id="rend-kpi-global">--%</div>
@@ -136,7 +137,6 @@
       </div>
     </div>
 
-    <!-- Sub-pestañas para las 5 Matrices -->
     <div class="subnav-tabs">
       <button class="subnav-btn active" onclick="cambiarMatrizRend('m2', this)">Por Materia Prima</button>
       <button class="subnav-btn" onclick="cambiarMatrizRend('m1', this)">Por Etapa de Proceso</button>
@@ -145,9 +145,7 @@
       <button class="subnav-btn" onclick="cambiarMatrizRend('m5', this)">Subproductos</button>
     </div>
 
-    <div class="table-container" id="contenedor-matriz-rend">
-      <!-- Se inyecta la matriz activa -->
-    </div>
+    <div class="table-container" id="contenedor-matriz-rend"></div>
   </div>
 
   <!-- ==================== PESTAÑA 2: RECEPCIONES ==================== -->
@@ -174,9 +172,7 @@
 
     <input type="text" class="search-box" id="buscar-recepcion" placeholder="🔍 Filtrar producto o productor..." onkeyup="filtrarRecepciones()">
 
-    <div class="table-container" id="contenedor-tabla-recepcion">
-      <!-- Tabla producto o productor -->
-    </div>
+    <div class="table-container" id="contenedor-tabla-recepcion"></div>
   </div>
 
   <!-- ==================== PESTAÑA 3: BANDEJAS ==================== -->
@@ -186,7 +182,6 @@
       <button class="subnav-btn" onclick="cambiarSubBandejas('detalle', this)">Detalle por Productor</button>
     </div>
 
-    <!-- Vista 1: Por Tipo de Bandeja -->
     <div id="bandejas-vista-resumen">
       <div class="table-container">
         <div class="table-title">Resumen por Tipo de Envase (Temporada 2026-2027)</div>
@@ -204,7 +199,6 @@
       </div>
     </div>
 
-    <!-- Vista 2: Detalle por Productor con Filtro de Envase -->
     <div id="bandejas-vista-detalle" style="display:none;">
       <div class="season-selector-container">
         <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Envase:</label>
@@ -237,9 +231,6 @@
   </div>
 
   <script>
-    // ========================================================
-    // Enlace directo a tu Apps Script (/exec)
-    // ========================================================
     const API_URL = 'https://script.google.com/macros/s/AKfycbxGtaDp3qulvPaxYoBgKBmE6XoGZkoAiy_Y2Ve3WkNZybhPrv4q33KA1FYhvZnLpNw/exec';
 
     let datosGlobales = null;
@@ -270,7 +261,9 @@
 
     async function sincronizarDatos() {
       const icon = document.getElementById('sync-icon');
+      const boxError = document.getElementById('box-error');
       icon.classList.add('fa-spin');
+      boxError.style.display = 'none';
 
       if (!navigator.onLine) {
         cargarDesdeCache();
@@ -286,9 +279,15 @@
           localStorage.setItem('petroval_v2_cache', JSON.stringify(datosGlobales));
           localStorage.setItem('petroval_v2_time', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
           renderizarTodo(datosGlobales, localStorage.getItem('petroval_v2_time'));
+        } else {
+          boxError.textContent = 'Aviso de Servidor: ' + (json.message || 'Error desconocido');
+          boxError.style.display = 'block';
+          cargarDesdeCache();
         }
       } catch (e) {
         console.warn('Error al conectar, usando respaldo', e);
+        boxError.textContent = 'Error de conexión: No se pudo obtener respuesta de la API.';
+        boxError.style.display = 'block';
         cargarDesdeCache();
       } finally {
         icon.classList.remove('fa-spin');
@@ -310,7 +309,6 @@
     }
 
     function renderizarTodo(data, hora) {
-      // Lectura de la hora real de modificación de Sheets
       const textoFecha = (data && data.ultimaEdicionSheets)
         ? `Sheets: ${data.ultimaEdicionSheets}`
         : `Corte: ${hora}`;
@@ -321,7 +319,6 @@
       renderizarBandejas();
     }
 
-    // 1. Lógica Rendimiento
     function cambiarMatrizRend(matrizId, btn) {
       matrizRendActiva = matrizId;
       document.querySelectorAll('#tab-rendimiento .subnav-btn').forEach(b => b.classList.remove('active'));
@@ -401,7 +398,6 @@
       container.innerHTML = html;
     }
 
-    // 2. Lógica Recepciones
     function cambiarSubRecep(tipo, btn) {
       subRecepActiva = tipo;
       document.querySelectorAll('#tab-recepcion .subnav-btn').forEach(b => b.classList.remove('active'));
@@ -412,10 +408,10 @@
     function renderizarRecepciones() {
       if (!datosGlobales || !datosGlobales.recepciones) return;
       const temp = document.getElementById('select-recep-temp').value;
-      const resumen = datosGlobales.recepciones.resumen[temp];
-      if (resumen) {
-        document.getElementById('recep-kpi-ton').textContent = `${resumen.toneladas} t`;
-        document.getElementById('recep-kpi-sub').textContent = `${resumen.recepciones} recepciones | ${resumen.especiePrinc}`;
+      const r = datosGlobales.recepciones.resumen[temp];
+      if (r) {
+        document.getElementById('recep-kpi-ton').textContent = `${r.toneladas} t`;
+        document.getElementById('recep-kpi-sub').textContent = `${r.recepciones} recepciones | ${r.especiePrinc}`;
       }
       filtrarRecepciones();
     }
@@ -448,7 +444,6 @@
       }
     }
 
-    // 3. Lógica Bandejas
     function cambiarSubBandejas(vista, btn) {
       document.querySelectorAll('#tab-bandejas .subnav-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
@@ -464,7 +459,6 @@
     function renderizarBandejas() {
       if (!datosGlobales || !datosGlobales.bandejas) return;
 
-      // Resumen por tipo de bandeja
       const tbodyTipo = document.getElementById('tbody-bandejas-tipo');
       tbodyTipo.innerHTML = datosGlobales.bandejas.porTipo.map(item => {
         const saldo = parseInt(item.saldoNeto) || 0;
@@ -506,7 +500,6 @@
       }).join('');
     }
 
-    // Service Worker PWA
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(err => console.error(err));
     }
