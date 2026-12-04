@@ -295,23 +295,24 @@
       }
     }
 
-    function cargarDesdeCache() {
+      function cargarDesdeCache() {
       const cache = localStorage.getItem('petroval_v2_cache');
       const time = localStorage.getItem('petroval_v2_time') || '--:--';
       if (cache) {
         datosGlobales = JSON.parse(cache);
         const fechaCorte = (datosGlobales && datosGlobales.ultimaEdicionSheets)
-          ? `Sheets: ${datosGlobales.ultimaEdicionSheets} (Guardado)`
-          : `Corte: ${time} (Guardado)`;
+          ? `Datos actualizados al: ${datosGlobales.ultimaEdicionSheets} (Sin conexión)`
+          : `Última sincronización: ${time} (Sin conexión)`;
         document.getElementById('last-update').textContent = fechaCorte;
         renderizarTodo(datosGlobales, time);
       }
     }
 
     function renderizarTodo(data, hora) {
+      // Si la API trae la fecha de edición de Sheets, mostramos esa; si no, la hora local
       const textoFecha = (data && data.ultimaEdicionSheets)
-        ? `Sheets: ${data.ultimaEdicionSheets}`
-        : `Corte: ${hora}`;
+        ? `Datos actualizados al: ${data.ultimaEdicionSheets}`
+        : `Sincronizado: ${hora}`;
       document.getElementById('last-update').textContent = textoFecha;
 
       renderizarRendimiento();
