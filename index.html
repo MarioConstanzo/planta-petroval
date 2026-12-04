@@ -238,7 +238,7 @@
 
   <script>
     // ========================================================
-    // ⚠️ REEMPLAZA ESTA URL CON TU ENLACE DE APPS SCRIPT (/exec)
+    // Enlace directo a tu Apps Script (/exec)
     // ========================================================
     const API_URL = 'https://script.google.com/macros/s/AKfycbxGtaDp3qulvPaxYoBgKBmE6XoGZkoAiy_Y2Ve3WkNZybhPrv4q33KA1FYhvZnLpNw/exec';
 
@@ -301,12 +301,21 @@
       const time = localStorage.getItem('petroval_v2_time') || '--:--';
       if (cache) {
         datosGlobales = JSON.parse(cache);
-        renderizarTodo(datosGlobales, time + ' (Guardado)');
+        const fechaCorte = (datosGlobales && datosGlobales.ultimaEdicionSheets)
+          ? `Sheets: ${datosGlobales.ultimaEdicionSheets} (Guardado)`
+          : `Corte: ${time} (Guardado)`;
+        document.getElementById('last-update').textContent = fechaCorte;
+        renderizarTodo(datosGlobales, time);
       }
     }
 
     function renderizarTodo(data, hora) {
-      document.getElementById('last-update').textContent = 'Corte: ' + hora;
+      // Lectura de la hora real de modificación de Sheets
+      const textoFecha = (data && data.ultimaEdicionSheets)
+        ? `Sheets: ${data.ultimaEdicionSheets}`
+        : `Corte: ${hora}`;
+      document.getElementById('last-update').textContent = textoFecha;
+
       renderizarRendimiento();
       renderizarRecepciones();
       renderizarBandejas();
@@ -404,12 +413,10 @@
       if (!datosGlobales || !datosGlobales.recepciones) return;
       const temp = document.getElementById('select-recep-temp').value;
       const resumen = datosGlobales.recepciones.resumen[temp];
-
       if (resumen) {
         document.getElementById('recep-kpi-ton').textContent = `${resumen.toneladas} t`;
         document.getElementById('recep-kpi-sub').textContent = `${resumen.recepciones} recepciones | ${resumen.especiePrinc}`;
       }
-
       filtrarRecepciones();
     }
 
