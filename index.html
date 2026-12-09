@@ -49,11 +49,10 @@
     .season-selector-container { margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
     .season-selector { flex: 1; padding: 10px 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.88rem; font-weight: 700; color: var(--primary); background: white; outline: none; }
 
-    /* Cuadro Global Centrado */
     .kpi-card-centered { background: white; padding: 16px; border-radius: 14px; border-top: 5px solid var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.05); text-align: center; margin-bottom: 12px; }
     .kpi-card-centered .kpi-title { font-size: 0.78rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
     .kpi-card-centered .kpi-value { font-size: 2rem; font-weight: 800; color: var(--primary); }
-    .kpi-card-centered .kpi-sub { font-size: 0.85rem; color: var(--text-main); font-weight: 700; margin-top: 4px; }
+    .kpi-card-centered .kpi-sub { font-size: 0.82rem; color: var(--text-main); font-weight: 600; margin-top: 4px; }
 
     .kpi-grid-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
     .kpi-card-small { background: white; padding: 12px; border-radius: 12px; border-left: 4px solid; box-shadow: 0 1px 3px rgba(0,0,0,0.04); text-align: center; }
@@ -98,7 +97,7 @@
 
   <div id="status-bar" class="status-bar status-online">
     <span id="status-text"><i class="fa-solid fa-circle-check"></i> En Línea</span>
-    <span id="last-update">Corte: --:--</span>
+    <span id="last-update">Datos actualizados al: --:--</span>
   </div>
 
   <div class="tabs">
@@ -159,10 +158,12 @@
       </select>
     </div>
 
+    <!-- KPI Recepción con desglose Proceso vs Guarda -->
     <div class="kpi-card-centered" style="border-top-color: var(--green);">
       <div class="kpi-title">Total Recepcionado Temporada</div>
       <div class="kpi-value" style="color:var(--green);" id="recep-kpi-ton">-- t</div>
-      <div class="kpi-sub" id="recep-kpi-sub">-- recepciones | Especie: --</div>
+      <div class="kpi-sub" id="recep-kpi-desglose" style="color:var(--primary); font-weight:700; margin-top:4px;">Proceso: -- t | Guarda: -- t</div>
+      <div class="kpi-sub" id="recep-kpi-sub" style="font-size:0.75rem; color:var(--text-muted);">-- recepciones | Especie: --</div>
     </div>
 
     <div class="subnav-tabs">
@@ -280,13 +281,13 @@
           localStorage.setItem('petroval_v2_time', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
           renderizarTodo(datosGlobales, localStorage.getItem('petroval_v2_time'));
         } else {
-          boxError.textContent = 'Aviso de Servidor: ' + (json.message || 'Error desconocido');
+          boxError.textContent = 'Aviso: ' + (json.message || 'Error desconocido');
           boxError.style.display = 'block';
           cargarDesdeCache();
         }
       } catch (e) {
-        console.warn('Error al conectar, usando respaldo', e);
-        boxError.textContent = 'Error de conexión: No se pudo obtener respuesta de la API.';
+        console.warn('Error al conectar, usando respaldo local', e);
+        boxError.textContent = 'Modo local: Mostrando los últimos datos guardados.';
         boxError.style.display = 'block';
         cargarDesdeCache();
       } finally {
@@ -295,7 +296,7 @@
       }
     }
 
-      function cargarDesdeCache() {
+    function cargarDesdeCache() {
       const cache = localStorage.getItem('petroval_v2_cache');
       const time = localStorage.getItem('petroval_v2_time') || '--:--';
       if (cache) {
@@ -309,7 +310,6 @@
     }
 
     function renderizarTodo(data, hora) {
-      // Si la API trae la fecha de edición de Sheets, mostramos esa; si no, la hora local
       const textoFecha = (data && data.ultimaEdicionSheets)
         ? `Datos actualizados al: ${data.ultimaEdicionSheets}`
         : `Sincronizado: ${hora}`;
@@ -320,6 +320,7 @@
       renderizarBandejas();
     }
 
+    // 1. Lógica Rendimiento
     function cambiarMatrizRend(matrizId, btn) {
       matrizRendActiva = matrizId;
       document.querySelectorAll('#tab-rendimiento .subnav-btn').forEach(b => b.classList.remove('active'));
@@ -399,6 +400,7 @@
       container.innerHTML = html;
     }
 
+    // 2. Lógica Recepciones con Desglose Proceso vs Guarda
     function cambiarSubRecep(tipo, btn) {
       subRecepActiva = tipo;
       document.querySelectorAll('#tab-recepcion .subnav-btn').forEach(b => b.classList.remove('active'));
@@ -412,6 +414,7 @@
       const r = datosGlobales.recepciones.resumen[temp];
       if (r) {
         document.getElementById('recep-kpi-ton').textContent = `${r.toneladas} t`;
+        document.getElementById('recep-kpi-desglose').textContent = `Proceso: ${r.procesoTon || '0.00'} t | Guarda: ${r.guardaTon || '0.00'} t`;
         document.getElementById('recep-kpi-sub').textContent = `${r.recepciones} recepciones | ${r.especiePrinc}`;
       }
       filtrarRecepciones();
@@ -427,9 +430,27 @@
         container.innerHTML = `
           <div class="table-title">Detalle por Producto en Toneladas (${temp})</div>
           <table>
-            <thead><tr><th>Especie / MP</th><th>Tarjas</th><th>Toneladas (t)</th><th>Part. %</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Especie / MP</th>
+                <th>Tarjas</th>
+                <th>Proceso (t)</th>
+                <th>Guarda (t)</th>
+                <th>Total (t)</th>
+                <th>Part. %</th>
+              </tr>
+            </thead>
             <tbody>
-              ${lista.map(r => `<tr><td><strong>${r.especie}</strong></td><td>${r.tarjas}</td><td><strong style="color:var(--primary);">${r.toneladas} t</strong></td><td>${r.participacion}</td></tr>`).join('')}
+              ${lista.map(r => `
+                <tr>
+                  <td><strong>${r.especie}</strong></td>
+                  <td>${r.tarjas}</td>
+                  <td>${r.procesoTon || '0.00'}</td>
+                  <td>${r.guardaTon || '0.00'}</td>
+                  <td><strong style="color:var(--primary);">${r.toneladas} t</strong></td>
+                  <td>${r.participacion}</td>
+                </tr>
+              `).join('')}
             </tbody>
           </table>`;
       } else {
@@ -437,14 +458,29 @@
         container.innerHTML = `
           <div class="table-title">Detalle por Productor en Toneladas (${temp})</div>
           <table>
-            <thead><tr><th>Productor / Materia Prima</th><th>Toneladas (t)</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Productor / Materia Prima</th>
+                <th>Proceso (t)</th>
+                <th>Guarda (t)</th>
+                <th>Total (t)</th>
+              </tr>
+            </thead>
             <tbody>
-              ${lista.map(r => `<tr><td><strong>${r.productor}</strong><br><small style="color:var(--text-muted)">${r.materiaPrima}</small></td><td><strong style="color:var(--primary); font-size:0.9rem;">${r.toneladas} t</strong></td></tr>`).join('')}
+              ${lista.map(r => `
+                <tr>
+                  <td><strong>${r.productor}</strong><br><small style="color:var(--text-muted)">${r.materiaPrima}</small></td>
+                  <td>${r.procesoTon || '0.00'}</td>
+                  <td>${r.guardaTon || '0.00'}</td>
+                  <td><strong style="color:var(--primary); font-size:0.9rem;">${r.toneladas} t</strong></td>
+                </tr>
+              `).join('')}
             </tbody>
           </table>`;
       }
     }
 
+    // 3. Lógica Bandejas
     function cambiarSubBandejas(vista, btn) {
       document.querySelectorAll('#tab-bandejas .subnav-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
@@ -501,6 +537,7 @@
       }).join('');
     }
 
+    // Service Worker PWA (Soporte Offline)
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(err => console.error(err));
     }
