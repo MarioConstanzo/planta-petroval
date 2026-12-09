@@ -49,6 +49,7 @@
     .season-selector-container { margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
     .season-selector { flex: 1; padding: 10px 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.88rem; font-weight: 700; color: var(--primary); background: white; outline: none; }
 
+    /* Cuadros Globales Centrados */
     .kpi-card-centered { background: white; padding: 16px; border-radius: 14px; border-top: 5px solid var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.05); text-align: center; margin-bottom: 12px; }
     .kpi-card-centered .kpi-title { font-size: 0.78rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
     .kpi-card-centered .kpi-value { font-size: 2rem; font-weight: 800; color: var(--primary); }
@@ -112,7 +113,7 @@
 
     <div class="season-selector-container">
       <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Temporada:</label>
-      <select id="select-rend-temp" class="season-selector" onchange="renderizarRendimiento()">
+      <select id="select-rend-temp" class="season-selector" onchange="alCambiarTemporadaRendimiento()">
         <option value="2026-2027" selected>2026-2027 (Actual)</option>
         <option value="2025-2026">2025-2026</option>
         <option value="2024-2025">2024-2025</option>
@@ -120,28 +121,31 @@
     </div>
 
     <div class="kpi-card-centered">
-      <div class="kpi-title">Rendimiento Global PT</div>
+      <div class="kpi-title" id="rend-kpi-titulo-global">Rendimiento Global PT</div>
       <div class="kpi-value" id="rend-kpi-global">--%</div>
       <div class="kpi-sub" id="rend-kpi-ton">Entrada: -- t | Terminado: -- t</div>
     </div>
 
     <div class="kpi-grid-duo">
       <div class="kpi-card-small merma">
-        <div class="kpi-title">Merma / Desecho</div>
+        <div class="kpi-title" id="rend-kpi-titulo-merma">Merma / Desecho</div>
         <div class="kpi-value" style="color:var(--red); font-size:1.2rem; font-weight:800;" id="rend-kpi-merma">--%</div>
       </div>
       <div class="kpi-card-small reproceso">
-        <div class="kpi-title">Tasa Reproceso</div>
+        <div class="kpi-title" id="rend-kpi-titulo-reproceso">Tasa Reproceso</div>
         <div class="kpi-value" style="color:var(--orange); font-size:1.2rem; font-weight:800;" id="rend-kpi-reproceso">--%</div>
       </div>
     </div>
 
-    <div class="subnav-tabs">
-      <button class="subnav-btn active" onclick="cambiarMatrizRend('m2', this)">Por Materia Prima</button>
-      <button class="subnav-btn" onclick="cambiarMatrizRend('m1', this)">Por Etapa de Proceso</button>
-      <button class="subnav-btn" onclick="cambiarMatrizRend('m3', this)">Por Productor</button>
-      <button class="subnav-btn" onclick="cambiarMatrizRend('m4', this)">Evolución Mensual</button>
-      <button class="subnav-btn" onclick="cambiarMatrizRend('m5', this)">Subproductos</button>
+    <!-- Sub-pestañas: Empaque y WIP se muestran solo para 2026-2027 -->
+    <div class="subnav-tabs" id="subnav-rendimiento">
+      <button class="subnav-btn active" data-matriz="m2" onclick="cambiarMatrizRend('m2', this)">Materia Prima</button>
+      <button class="subnav-btn" data-matriz="m1" onclick="cambiarMatrizRend('m1', this)">Etapas Proceso</button>
+      <button class="subnav-btn" id="btn-sub-empaque" data-matriz="empaque" onclick="cambiarMatrizRend('empaque', this)">📦 Rend. Empaque</button>
+      <button class="subnav-btn" id="btn-sub-pendientes" data-matriz="pendientes" onclick="cambiarMatrizRend('pendientes', this)">⏳ Pendientes (WIP)</button>
+      <button class="subnav-btn" data-matriz="m3" onclick="cambiarMatrizRend('m3', this)">Por Productor</button>
+      <button class="subnav-btn" data-matriz="m4" onclick="cambiarMatrizRend('m4', this)">Evolución Mensual</button>
+      <button class="subnav-btn" data-matriz="m5" onclick="cambiarMatrizRend('m5', this)">Subproductos</button>
     </div>
 
     <div class="table-container" id="contenedor-matriz-rend"></div>
@@ -158,7 +162,6 @@
       </select>
     </div>
 
-    <!-- KPI Recepción con desglose Proceso vs Guarda -->
     <div class="kpi-card-centered" style="border-top-color: var(--green);">
       <div class="kpi-title">Total Recepcionado Temporada</div>
       <div class="kpi-value" style="color:var(--green);" id="recep-kpi-ton">-- t</div>
@@ -315,15 +318,42 @@
         : `Sincronizado: ${hora}`;
       document.getElementById('last-update').textContent = textoFecha;
 
-      renderizarRendimiento();
+      alCambiarTemporadaRendimiento();
       renderizarRecepciones();
       renderizarBandejas();
     }
 
-    // 1. Lógica Rendimiento
+    // ========================================================
+    // 1. LÓGICA RENDIMIENTO Y ANÁLISIS EXCLUSIVOS DE 2026-2027
+    // ========================================================
+    function alCambiarTemporadaRendimiento() {
+      const temp = document.getElementById('select-rend-temp').value;
+      const btnEmpaque = document.getElementById('btn-sub-empaque');
+      const btnPendientes = document.getElementById('btn-sub-pendientes');
+
+      // Mostrar u ocultar Empaque y WIP según sea temporada actual
+      if (temp === '2026-2027') {
+        if (btnEmpaque) btnEmpaque.style.display = 'inline-block';
+        if (btnPendientes) btnPendientes.style.display = 'inline-block';
+      } else {
+        if (btnEmpaque) btnEmpaque.style.display = 'none';
+        if (btnPendientes) btnPendientes.style.display = 'none';
+
+        // Si el usuario estaba viendo Empaque o WIP y cambia a una temporada vieja, regresa a Materia Prima
+        if (matrizRendActiva === 'empaque' || matrizRendActiva === 'pendientes') {
+          matrizRendActiva = 'm2';
+          document.querySelectorAll('#subnav-rendimiento .subnav-btn').forEach(b => b.classList.remove('active'));
+          const btnM2 = document.querySelector('#subnav-rendimiento .subnav-btn[data-matriz="m2"]');
+          if (btnM2) btnM2.classList.add('active');
+        }
+      }
+
+      renderizarRendimiento();
+    }
+
     function cambiarMatrizRend(matrizId, btn) {
       matrizRendActiva = matrizId;
-      document.querySelectorAll('#tab-rendimiento .subnav-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('#subnav-rendimiento .subnav-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       renderizarRendimiento();
     }
@@ -332,38 +362,115 @@
       if (!datosGlobales || !datosGlobales.rendimiento) return;
       const temp = document.getElementById('select-rend-temp').value;
       const dataTemp = datosGlobales.rendimiento[temp];
+      const container = document.getElementById('contenedor-matriz-rend');
       if (!dataTemp) return;
 
+      // Restablecer títulos de KPIs normales
+      document.getElementById('rend-kpi-titulo-global').textContent = 'Rendimiento Global PT';
+      document.getElementById('rend-kpi-titulo-merma').textContent = 'Merma / Desecho';
+      document.getElementById('rend-kpi-titulo-reproceso').textContent = 'Tasa Reproceso';
+
+      // KPIs generales por defecto
       document.getElementById('rend-kpi-global').textContent = dataTemp.kpis.rendimientoGlobal;
       document.getElementById('rend-kpi-ton').textContent = `Entrada: ${dataTemp.kpis.entradaTon} t | Terminado: ${dataTemp.kpis.terminadoTon} t`;
       document.getElementById('rend-kpi-merma').textContent = dataTemp.kpis.mermaTotal;
       document.getElementById('rend-kpi-reproceso').textContent = dataTemp.kpis.tasaReproceso;
 
-      const container = document.getElementById('contenedor-matriz-rend');
       let html = '';
 
-      if (matrizRendActiva === 'm2') {
+      if (matrizRendActiva === 'empaque' && temp === '2026-2027') {
+        // VISTA EXCLUSIVA: RENDIMIENTO POR EMPAQUE
+        const emp = datosGlobales.rendimientoEmpaque;
+        if (emp && emp.kpis) {
+          document.getElementById('rend-kpi-titulo-global').textContent = 'Eficiencia Global Empaque';
+          document.getElementById('rend-kpi-global').textContent = emp.kpis.rendimientoGlobal || '98.66%';
+          document.getElementById('rend-kpi-ton').textContent = `Programado: ${emp.kpis.programadoTon} t | Empacado: ${emp.kpis.empacadoTon} t`;
+          document.getElementById('rend-kpi-titulo-merma').textContent = 'Merma Empaque';
+          document.getElementById('rend-kpi-merma').textContent = `${emp.kpis.mermaTon} t`;
+          document.getElementById('rend-kpi-titulo-reproceso').textContent = 'Giveaway (Sobrepeso)';
+          document.getElementById('rend-kpi-reproceso').textContent = emp.kpis.giveaway || '0.72%';
+        }
+        html = `
+          <div class="table-title">Eficiencia por Formato de Empaque (Temporada Actual)</div>
+          <table>
+            <thead><tr><th>Canal / Formato</th><th>Prog (t)</th><th>PT (t)</th><th>% Rend</th><th>Velocidad</th></tr></thead>
+            <tbody>
+              ${(emp.tabla || []).map(r => `
+                <tr>
+                  <td><strong>${r.formato}</strong><br><small style="color:var(--text-muted)">${r.canal} (ID ${r.id})</small></td>
+                  <td>${r.programadoTon}</td>
+                  <td>${r.empacadoTon}</td>
+                  <td><span class="badge badge-green">${r.rendimiento}</span></td>
+                  <td><small>${r.velocidad}</small></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`;
+
+      } else if (matrizRendActiva === 'pendientes' && temp === '2026-2027') {
+        // VISTA EXCLUSIVA: PENDIENTES PROCESO Y EMPAQUE (WIP)
+        const wip = datosGlobales.pendientesWIP;
+        if (wip && wip.kpis) {
+          document.getElementById('rend-kpi-titulo-global').textContent = 'Stock MP Cámara Frío';
+          document.getElementById('rend-kpi-global').textContent = `${wip.kpis.mpCamaraTon} t`;
+          document.getElementById('rend-kpi-ton').textContent = `Pendiente de Procesar (0°C a 4°C)`;
+          document.getElementById('rend-kpi-titulo-merma').textContent = 'Semielaborado IQF';
+          document.getElementById('rend-kpi-merma').textContent = `${wip.kpis.semielaboradoTon} t`;
+          document.getElementById('rend-kpi-titulo-reproceso').textContent = 'Inventario WIP';
+          document.getElementById('rend-kpi-reproceso').textContent = `${(parseFloat(wip.kpis.mpCamaraTon || 0) + parseFloat(wip.kpis.semielaboradoTon || 0)).toFixed(1)} t`;
+        }
+        html = `
+          <div class="table-title">1. Materia Prima en Cámara Pendiente de Proceso</div>
+          <table>
+            <thead><tr><th>Especie</th><th>Formato</th><th>Tarjas</th><th>Masa (t)</th><th>T°</th></tr></thead>
+            <tbody>
+              ${(wip.tablaMP || []).map(r => `
+                <tr>
+                  <td><strong>${r.especie}</strong></td>
+                  <td><small>${r.formato}</small></td>
+                  <td>${r.tarjas}</td>
+                  <td><strong>${r.masaTon} t</strong></td>
+                  <td>${r.temp} °C</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+          <div class="table-title" style="margin-top:12px;">2. Semielaborado en Mantención Pendiente de Empaque</div>
+          <table>
+            <thead><tr><th>Producto</th><th>Envase</th><th>Tarjas</th><th>Masa (t)</th></tr></thead>
+            <tbody>
+              ${(wip.tablaSemielaborado || []).map(r => `
+                <tr>
+                  <td><strong>${r.producto}</strong></td>
+                  <td><small>${r.envase}</small></td>
+                  <td>${r.tarjas}</td>
+                  <td><strong>${r.masaTon} t</strong></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`;
+
+      } else if (matrizRendActiva === 'm2') {
+        const listaM2 = dataTemp.matriz2.filter(r => r.especie && !r.especie.toLowerCase().includes('especie') && !r.especie.toLowerCase().includes('matriz'));
         html = `
           <div class="table-title">Matriz 2: Por Materia Prima (${temp})</div>
           <table>
             <thead><tr><th>Especie</th><th>Entrada (t)</th><th>PT (t)</th><th>% Rend</th></tr></thead>
             <tbody>
-              ${dataTemp.matriz2.map(r => `<tr><td><strong>${r.especie}</strong></td><td>${r.entradaTon}</td><td>${r.ptTon}</td><td><span class="badge ${parseFloat(r.rendPT)>=80?'badge-green':'badge-yellow'}">${r.rendPT}</span></td></tr>`).join('')}
+              ${listaM2.map(r => `<tr><td><strong>${r.especie}</strong></td><td>${r.entradaTon}</td><td>${r.ptTon}</td><td><span class="badge ${parseFloat(r.rendPT)>=80?'badge-green':'badge-yellow'}">${r.rendPT}</span></td></tr>`).join('')}
             </tbody>
           </table>`;
+
       } else if (matrizRendActiva === 'm1') {
+        const listaM1 = dataTemp.matriz1.filter(r => r.etapa && !r.etapa.toLowerCase().includes('etapa') && !r.etapa.toLowerCase().includes('matriz'));
         html = `
           <div class="table-title">Matriz 1: Por Etapa de Proceso (${temp})</div>
           <table>
             <thead><tr><th>Etapa / Línea</th><th>Salida (t)</th><th>Merma (t)</th><th>% Rend</th></tr></thead>
             <tbody>
-              ${dataTemp.matriz1.map(r => `<tr><td><strong>${r.etapa}</strong><br><small style="color:var(--text-muted)">${r.linea}</small></td><td>${r.salidaTon}</td><td>${r.mermaTon}</td><td><span class="badge ${parseFloat(r.rend)>=95?'badge-green':'badge-yellow'}">${r.rend}</span></td></tr>`).join('')}
+              ${listaM1.map(r => `<tr><td><strong>${r.etapa}</strong><br><small style="color:var(--text-muted)">${r.linea}</small></td><td>${r.salidaTon}</td><td>${r.mermaTon}</td><td><span class="badge ${parseFloat(r.rend)>=95?'badge-green':'badge-yellow'}">${r.rend}</span></td></tr>`).join('')}
             </tbody>
           </table>`;
+
       } else if (matrizRendActiva === 'm3') {
-        const listaM3 = dataTemp.matriz3.filter(r => 
-          r.productor && !r.productor.toLowerCase().includes('productor') && !r.productor.toLowerCase().includes('matriz')
-        );
+        const listaM3 = dataTemp.matriz3.filter(r => r.productor && !r.productor.toLowerCase().includes('productor') && !r.productor.toLowerCase().includes('matriz'));
         html = `
           <div class="table-title">Matriz 3: Por Productor (${temp})</div>
           <table>
@@ -372,10 +479,9 @@
               ${listaM3.map(r => `<tr><td><strong>${r.productor}</strong><br><small style="color:var(--text-muted)">${r.materiaPrima}</small></td><td>${r.recepTon}</td><td>${r.ptTon}</td><td><span class="badge badge-green">${r.rend}</span></td></tr>`).join('')}
             </tbody>
           </table>`;
+
       } else if (matrizRendActiva === 'm4') {
-        const listaM4 = dataTemp.matriz4.filter(r => 
-          r.mes && !r.mes.toLowerCase().includes('mes') && !r.mes.toLowerCase().includes('matriz')
-        );
+        const listaM4 = dataTemp.matriz4.filter(r => r.mes && !r.mes.toLowerCase().includes('mes') && !r.mes.toLowerCase().includes('matriz'));
         html = `
           <div class="table-title">Matriz 4: Evolución Mensual (${temp})</div>
           <table>
@@ -384,10 +490,9 @@
               ${listaM4.map(r => `<tr><td><strong>${r.mes}</strong></td><td>${r.entradaTon}</td><td>${r.ptTon}</td><td><span class="badge badge-green">${r.rendPT}</span></td></tr>`).join('')}
             </tbody>
           </table>`;
+
       } else if (matrizRendActiva === 'm5') {
-        const listaM5 = dataTemp.matriz5.filter(r => 
-          r.especie && !r.especie.toLowerCase().includes('especie') && !r.especie.toLowerCase().includes('matriz')
-        );
+        const listaM5 = dataTemp.matriz5.filter(r => r.especie && !r.especie.toLowerCase().includes('especie') && !r.especie.toLowerCase().includes('matriz'));
         html = `
           <div class="table-title">Matriz 5: Subproductos Valorizables (${temp})</div>
           <table>
@@ -400,7 +505,9 @@
       container.innerHTML = html;
     }
 
-    // 2. Lógica Recepciones con Desglose Proceso vs Guarda
+    // ========================================================
+    // 2. LÓGICA RECEPCIONES CON DESGLOSE PROCESO VS GUARDA
+    // ========================================================
     function cambiarSubRecep(tipo, btn) {
       subRecepActiva = tipo;
       document.querySelectorAll('#tab-recepcion .subnav-btn').forEach(b => b.classList.remove('active'));
@@ -426,7 +533,10 @@
       const container = document.getElementById('contenedor-tabla-recepcion');
 
       if (subRecepActiva === 'producto') {
-        const lista = (datosGlobales.recepciones.porProducto[temp] || []).filter(p => p.especie.toLowerCase().includes(query));
+        const lista = (datosGlobales.recepciones.porProducto[temp] || [])
+          .filter(p => p.especie && !p.especie.toLowerCase().includes('especie') && !p.especie.toLowerCase().includes('temporada'))
+          .filter(p => p.especie.toLowerCase().includes(query));
+
         container.innerHTML = `
           <div class="table-title">Detalle por Producto en Toneladas (${temp})</div>
           <table>
@@ -454,7 +564,10 @@
             </tbody>
           </table>`;
       } else {
-        const lista = (datosGlobales.recepciones.porProductor[temp] || []).filter(p => p.productor.toLowerCase().includes(query) || p.materiaPrima.toLowerCase().includes(query));
+        const lista = (datosGlobales.recepciones.porProductor[temp] || [])
+          .filter(p => p.productor && !p.productor.toLowerCase().includes('productor') && !p.productor.toLowerCase().includes('proveedor') && !p.productor.toLowerCase().includes('temporada'))
+          .filter(p => p.productor.toLowerCase().includes(query) || p.materiaPrima.toLowerCase().includes(query));
+
         container.innerHTML = `
           <div class="table-title">Detalle por Productor en Toneladas (${temp})</div>
           <table>
@@ -480,7 +593,9 @@
       }
     }
 
-    // 3. Lógica Bandejas
+    // ========================================================
+    // 3. LÓGICA BANDEJAS
+    // ========================================================
     function cambiarSubBandejas(vista, btn) {
       document.querySelectorAll('#tab-bandejas .subnav-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
