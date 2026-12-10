@@ -137,7 +137,7 @@
       </div>
     </div>
 
-    <!-- Sub-pestañas: Empaque y WIP se muestran solo para 2026-2027 -->
+    <!-- Sub-pestañas: Empaque y WIP exclusivas para 2026-2027 -->
     <div class="subnav-tabs" id="subnav-rendimiento">
       <button class="subnav-btn active" data-matriz="m2" onclick="cambiarMatrizRend('m2', this)">Materia Prima</button>
       <button class="subnav-btn" data-matriz="m1" onclick="cambiarMatrizRend('m1', this)">Etapas Proceso</button>
@@ -331,7 +331,6 @@
       const btnEmpaque = document.getElementById('btn-sub-empaque');
       const btnPendientes = document.getElementById('btn-sub-pendientes');
 
-      // Mostrar u ocultar Empaque y WIP según sea temporada actual
       if (temp === '2026-2027') {
         if (btnEmpaque) btnEmpaque.style.display = 'inline-block';
         if (btnPendientes) btnPendientes.style.display = 'inline-block';
@@ -339,7 +338,6 @@
         if (btnEmpaque) btnEmpaque.style.display = 'none';
         if (btnPendientes) btnPendientes.style.display = 'none';
 
-        // Si el usuario estaba viendo Empaque o WIP y cambia a una temporada vieja, regresa a Materia Prima
         if (matrizRendActiva === 'empaque' || matrizRendActiva === 'pendientes') {
           matrizRendActiva = 'm2';
           document.querySelectorAll('#subnav-rendimiento .subnav-btn').forEach(b => b.classList.remove('active'));
@@ -358,6 +356,21 @@
       renderizarRendimiento();
     }
 
+    // Función auxiliar para deducir y agregar unidades correctas a la velocidad de envasado
+    function formatearVelocidad(valor, envase) {
+      if (!valor || String(valor).trim() === '' || String(valor).trim() === '0') return '--';
+      const num = String(valor).trim();
+      const lowerEnvase = String(envase || '').toLowerCase();
+      
+      if (lowerEnvase.includes('tótem') || lowerEnvase.includes('totem')) {
+        return `${num} tót./h`;
+      } else if (lowerEnvase.includes('bidón') || lowerEnvase.includes('balde') || lowerEnvase.includes('tambor')) {
+        return `${num} bid./h`;
+      } else {
+        return `${num} caj./h`;
+      }
+    }
+
     function renderizarRendimiento() {
       if (!datosGlobales || !datosGlobales.rendimiento) return;
       const temp = document.getElementById('select-rend-temp').value;
@@ -365,12 +378,10 @@
       const container = document.getElementById('contenedor-matriz-rend');
       if (!dataTemp) return;
 
-      // Restablecer títulos de KPIs normales
       document.getElementById('rend-kpi-titulo-global').textContent = 'Rendimiento Global PT';
       document.getElementById('rend-kpi-titulo-merma').textContent = 'Merma / Desecho';
       document.getElementById('rend-kpi-titulo-reproceso').textContent = 'Tasa Reproceso';
 
-      // KPIs generales por defecto
       document.getElementById('rend-kpi-global').textContent = dataTemp.kpis.rendimientoGlobal;
       document.getElementById('rend-kpi-ton').textContent = `Entrada: ${dataTemp.kpis.entradaTon} t | Terminado: ${dataTemp.kpis.terminadoTon} t`;
       document.getElementById('rend-kpi-merma').textContent = dataTemp.kpis.mermaTotal;
@@ -379,7 +390,6 @@
       let html = '';
 
       if (matrizRendActiva === 'empaque' && temp === '2026-2027') {
-        // VISTA EXCLUSIVA: RENDIMIENTO POR EMPAQUE
         const emp = datosGlobales.rendimientoEmpaque;
         if (emp && emp.kpis) {
           document.getElementById('rend-kpi-titulo-global').textContent = 'Eficiencia Global Empaque';
@@ -393,7 +403,7 @@
         html = `
           <div class="table-title">Eficiencia por Formato de Empaque (Temporada Actual)</div>
           <table>
-            <thead><tr><th>Canal / Formato</th><th>Prog (t)</th><th>PT (t)</th><th>% Rend</th><th>Velocidad</th></tr></thead>
+            <thead><tr><th>Canal / Formato</th><th>Prog (t)</th><th>PT (t)</th><th>% Rend</th><th>Vel. Proceso</th></tr></thead>
             <tbody>
               ${(emp.tabla || []).map(r => `
                 <tr>
@@ -401,13 +411,12 @@
                   <td>${r.programadoTon}</td>
                   <td>${r.empacadoTon}</td>
                   <td><span class="badge badge-green">${r.rendimiento}</span></td>
-                  <td><small>${r.velocidad}</small></td>
+                  <td><strong style="color:var(--primary); font-size:0.75rem;">${formatearVelocidad(r.velocidad, r.formato)}</strong></td>
                 </tr>`).join('')}
             </tbody>
           </table>`;
 
       } else if (matrizRendActiva === 'pendientes' && temp === '2026-2027') {
-        // VISTA EXCLUSIVA: PENDIENTES PROCESO Y EMPAQUE (WIP)
         const wip = datosGlobales.pendientesWIP;
         if (wip && wip.kpis) {
           document.getElementById('rend-kpi-titulo-global').textContent = 'Stock MP Cámara Frío';
