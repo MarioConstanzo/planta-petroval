@@ -566,7 +566,7 @@
         if (wip && wip.kpis) {
           document.getElementById('rend-kpi-titulo-global').textContent = 'Stock MP Cámara Frío';
           document.getElementById('rend-kpi-global').textContent = `${wip.kpis.mpCamaraTon} t`;
-          document.getElementById('rend-kpi-ton').textContent = `Pendiente de Procesar (0°C a 4°C)`;
+          document.getElementById('rend-kpi-ton').textContent = `Pendiente de Procesar`;
           document.getElementById('rend-kpi-titulo-merma').textContent = 'Semielaborado IQF';
           document.getElementById('rend-kpi-merma').textContent = `${wip.kpis.semielaboradoTon} t`;
           document.getElementById('rend-kpi-titulo-reproceso').textContent = 'Inventario WIP';
@@ -575,7 +575,7 @@
         html = `
           <div class="table-title">1. Materia Prima en Cámara Pendiente de Proceso</div>
           <table>
-            <thead><tr><th>Especie</th><th>Formato</th><th>Tarjas</th><th>Masa (t)</th><th>T°</th></tr></thead>
+            <thead><tr><th>Especie</th><th>Formato</th><th>Tarjas</th><th>Masa (t)</th><th>Línea Destino</th></tr></thead>
             <tbody>
               ${(wip.tablaMP || []).map(r => `
                 <tr>
@@ -583,7 +583,7 @@
                   <td><small>${r.formato}</small></td>
                   <td>${r.tarjas}</td>
                   <td><strong>${r.masaTon} t</strong></td>
-                  <td>${r.temp} °C</td>
+                  <td><small>${r.lineaDestino || '--'}</small></td>
                 </tr>`).join('')}
             </tbody>
           </table>
