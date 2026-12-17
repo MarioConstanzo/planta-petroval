@@ -165,7 +165,7 @@
     <div class="kpi-card-centered" style="border-top-color: var(--green);">
       <div class="kpi-title">Total Recepcionado Temporada</div>
       <div class="kpi-value" style="color:var(--green);" id="recep-kpi-ton">-- t</div>
-      <div class="kpi-sub" id="recep-kpi-desglose" style="color:var(--primary); font-weight:700; margin-top:4px;">Compra: -- t | Servicio: -- t | Guarda: -- t</div>
+      <div class="kpi-sub" id="recep-kpi-desglose" style="color:var(--primary); font-weight:700; margin-top:4px;">Compra: -- t | Servicio: -- t | Guarda: -- t | Congelado: -- t</div>
       <div class="kpi-sub" id="recep-kpi-sub" style="font-size:0.75rem; color:var(--text-muted);">-- recepciones | Especie: --</div>
     </div>
 
@@ -625,7 +625,7 @@
       const r = datosGlobales.recepciones.resumen[temp];
       if (r) {
         document.getElementById('recep-kpi-ton').textContent = `${r.toneladas} t`;
-        document.getElementById('recep-kpi-desglose').textContent = (r.servicioTon == null ? `Proceso: ${r.procesoTon || '0.00'} t | Guarda/Servicio: ${r.guardaTon || '0.00'} t` : `Compra: ${r.procesoTon || '0.00'} t | Servicio: ${r.servicioTon} t | Guarda: ${r.guardaTon || '0.00'} t`);
+        document.getElementById('recep-kpi-desglose').textContent = (r.servicioTon == null ? `Proceso: ${r.procesoTon || '0.00'} t | Guarda/Servicio: ${r.guardaTon || '0.00'} t` : `Compra: ${r.procesoTon || '0.00'} t | Servicio: ${r.servicioTon} t | Guarda 0°C: ${r.guardaTon || '0.00'} t | Congelado -20°C: ${r.congeladoTon == null ? '0.00' : r.congeladoTon} t`);
         document.getElementById('recep-kpi-sub').textContent = `${r.recepciones} recepciones | ${r.especiePrinc}`;
       }
       filtrarRecepciones();
@@ -650,7 +650,8 @@
                 <th>Tarjas</th>
                 <th>Proceso (t)</th>
                 <th>Servicio (t)</th>
-                <th>Guarda (t)</th>
+                <th>Guarda 0°C (t)</th>
+                <th>Congelado -20°C (t)</th>
                 <th>Total (t)</th>
                 <th>Part. %</th>
               </tr>
@@ -663,6 +664,7 @@
                   <td>${r.procesoTon || '0.00'}</td>
                   <td>${r.servicioTon == null ? '—' : r.servicioTon}</td>
                   <td>${r.guardaTon || '0.00'}</td>
+                  <td>${r.congeladoTon == null ? '—' : r.congeladoTon}</td>
                   <td><strong style="color:var(--primary);">${r.toneladas} t</strong></td>
                   <td>${r.participacion}</td>
                 </tr>
@@ -682,7 +684,8 @@
                 <th>Productor / Materia Prima</th>
                 <th>Proceso (t)</th>
                 <th>Servicio (t)</th>
-                <th>Guarda (t)</th>
+                <th>Guarda 0°C (t)</th>
+                <th>Congelado -20°C (t)</th>
                 <th>Total (t)</th>
               </tr>
             </thead>
@@ -693,6 +696,7 @@
                   <td>${r.procesoTon || '0.00'}</td>
                   <td>${r.servicioTon == null ? '—' : r.servicioTon}</td>
                   <td>${r.guardaTon || '0.00'}</td>
+                  <td>${r.congeladoTon == null ? '—' : r.congeladoTon}</td>
                   <td><strong style="color:var(--primary); font-size:0.9rem;">${r.toneladas} t</strong></td>
                 </tr>
               `).join('')}
