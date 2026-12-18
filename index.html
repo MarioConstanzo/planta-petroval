@@ -902,6 +902,21 @@
       tr.querySelector('.sub-id').textContent = '▾ ocultar subproductos';
     }
 
+    // Recepciones por productor: detalle por producto (especie) al tocar la fila
+    function toggleDetalleProductorRecep(tr) {
+      const temp = document.getElementById('select-recep-temp').value;
+      const p = (datosGlobales.recepciones.porProductor[temp] || []).find(x => x.productor === tr.dataset.productor);
+      if (!p) return;
+      const n = v => parseFloat(String(v || '0').replace(',', '.')) || 0;
+      const tot = (p.detalle || []).reduce((a, x) => a + n(x.totalTon), 0);
+      const f = v => n(v) ? n(v).toFixed(2) : '—';
+      const html = `<table ${estiloSub}>
+          <thead><tr><th ${tdPlano}>Producto</th><th>Total (t)</th><th>%</th><th>Proceso (t)</th><th>Servicio (t)</th><th>Guarda 0°C (t)</th><th>Cong. -20°C (t)</th><th>Tarjas</th></tr></thead>
+          <tbody>${p.detalle.map(x => `<tr><td ${tdPlano}><b>${x.especie}</b></td><td><b>${n(x.totalTon).toFixed(2)}</b></td><td>${tot ? (n(x.totalTon) / tot * 100).toFixed(1) + '%' : '--'}</td><td>${f(x.procesoTon)}</td><td>${f(x.servicioTon)}</td><td>${f(x.guardaTon)}</td><td>${f(x.congeladoTon)}</td><td>${x.tarjas}</td></tr>`).join('')}</tbody>
+        </table>`;
+      filaDesplegable(tr, 6, html, '.det-lbl', '▸ ver por producto', '▾ ocultar detalle');
+    }
+
     function renderizarRecepciones() {
       if (!datosGlobales || !datosGlobales.recepciones) return;
       const temp = document.getElementById('select-recep-temp').value;
@@ -970,8 +985,8 @@
             </thead>
             <tbody>
               ${lista.map(r => `
-                <tr>
-                  <td><strong>${r.productor}</strong><br><small style="color:var(--text-muted)">${r.materiaPrima}</small></td>
+                <tr ${(r.detalle || []).length ? `onclick="toggleDetalleProductorRecep(this)" data-productor="${r.productor.replace(/"/g, '&quot;')}" style="cursor:pointer;"` : ''}>
+                  <td><strong>${r.productor}</strong><br><small style="color:var(--text-muted)">${r.materiaPrima}</small>${(r.detalle || []).length ? '<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver por producto</span>' : ''}</td>
                   <td><strong style="color:var(--primary); font-size:0.9rem;">${r.toneladas} t</strong></td>
                   <td>${r.procesoTon || '0.00'}</td>
                   <td>${r.servicioTon == null ? '—' : r.servicioTon}</td>
