@@ -219,7 +219,7 @@
 
     <div class="table-container" id="rd-tabla-recepcion"></div>
     <div class="table-container" id="rd-tabla-procesos"></div>
-    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); ver % Útil. Toca una fila para marcarla.</div>
+    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"% PT" = PT / M/P procesada. "% PT sin subprod." = PT / (M/P − subproducto). "Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); ver % Útil. Toca una fila para marcarla.</div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:6px 4px 10px;" id="rd-nota"></div>
   </div>
 
@@ -379,6 +379,8 @@
     const fmtT = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     const fmtP = v => (v == null ? '--' : (v * 100).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
     const fmtN = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { maximumFractionDigits: 0 }));
+    // % PT sin subprod. = PT / (M/P − subproducto sólido y líquido)
+    const rendSinSub = (mp, pt, sub) => (mp != null && pt != null && (mp - (sub || 0)) > 0) ? pt / (mp - (sub || 0)) : null;
     const badgeRend = v => v == null ? '<span class="badge badge-yellow">--</span>'
       : `<span class="badge ${v >= 0.85 ? 'badge-green' : v >= 0.75 ? 'badge-yellow' : 'badge-red'}">${fmtP(v)}</span>`;
 
@@ -391,17 +393,19 @@
       }
       const s = rd.semana || {};
       document.getElementById('rd-sem-titulo').textContent = 'Rendimiento PT ' + (s.dia ? s.dia.replace('SEMANA', 'Semana') : 'de la Semana');
-      document.getElementById('rd-sem-rend').textContent = fmtP(s.rendPT);
-      document.getElementById('rd-sem-sub').textContent = `M/P procesada: ${fmtT(s.mpProcesada)} t | PT: ${fmtT(s.pt)} t | Rend. útil: ${fmtP(s.rendUtil)}`;
+      document.getElementById('rd-sem-rend').innerHTML = `<div style="display:flex; justify-content:center; gap:18px; align-items:flex-end;">
+          <div><div>${fmtP(s.rendPT)}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT</div></div>
+          <div style="color:var(--green);"><div>${fmtP(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT sin subprod.</div></div></div>`;
+      document.getElementById('rd-sem-sub').textContent = `M/P procesada: ${fmtT(s.mpProcesada)} t | PT: ${fmtT(s.pt)} t | Subproducto: ${fmtT(s.subproductos)} t`;
       document.getElementById('rd-sem-rec').textContent = `Recepción semana: ${fmtT(s.recepcion)} t (Compra ${fmtT(s.compra)} | Servicio ${fmtT(s.servicio)} | Guarda ${fmtT(s.guarda)} | Congelado ${fmtT(s.congelado)})`;
 
       document.getElementById('rd-tabla-semana').innerHTML = `
         <div class="table-title">Resumen de la Semana por Día</div>
         <table>
-          <thead><tr><th>Día</th><th>Recepción (t)</th><th>M/P procesada (t)</th><th>PT (t)</th><th>Desecho (t)</th><th>Semielab. (t)</th><th>% PT</th></tr></thead>
+          <thead><tr><th>Día</th><th>% PT</th><th>% PT sin subprod.</th><th>Recepción (t)</th><th>M/P procesada (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Semielab. (t)</th></tr></thead>
           <tbody>
-            ${rd.dias.map(d => `<tr><td><b>${d.dia}</b></td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td><td>${badgeRend(d.rendPT)}</td></tr>`).join('')}
-            <tr style="font-weight:800; background:#f1f5f9;"><td>Semana</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td><td>${badgeRend(s.rendPT)}</td></tr>
+            ${rd.dias.map(d => `<tr><td><b>${d.dia}</b></td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
+            <tr style="font-weight:800; background:#f1f5f9;"><td>Semana</td><td>${badgeRend(s.rendPT)}</td><td>${badgeRend(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.subproductos)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td></tr>
           </tbody>
         </table>`;
 
@@ -425,7 +429,7 @@
       document.getElementById('rd-dia-rec').textContent = `${fmtT(d.recepcion)} t`;
       document.getElementById('rd-dia-rec-sub').textContent = `${fmtN(d.tarjas)} tarjas | Compra ${fmtT(d.compra)} | Servicio ${fmtT(d.servicio)}` + (d.guarda ? ` | Guarda ${fmtT(d.guarda)}` : '') + (d.congelado ? ` | Cong. ${fmtT(d.congelado)}` : '');
       document.getElementById('rd-dia-rend').textContent = fmtP(d.rendPT);
-      document.getElementById('rd-dia-rend-sub').textContent = `${fmtT(d.mpProcesada)} t M/P → ${fmtT(d.pt)} t PT | ${fmtN(term.length)} procesos`;
+      document.getElementById('rd-dia-rend-sub').innerHTML = `<b style="color:var(--green);">${fmtP(rendSinSub(d.mpProcesada, d.pt, d.subproductos))} sin subprod.</b><br>${fmtT(d.mpProcesada)} t M/P → ${fmtT(d.pt)} t PT | ${fmtN(term.length)} procesos`;
 
       document.getElementById('rd-tabla-recepcion').innerHTML = `
         <div class="table-title">Recepción del Día — ${dia}</div>
@@ -440,11 +444,11 @@
       document.getElementById('rd-tabla-procesos').innerHTML = `
         <div class="table-title">Rendimiento de Procesos — ${dia}</div>
         <table>
-          <thead><tr><th>Línea / Proceso</th><th>% PT</th><th>% Útil</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Producto</th><th>Cajas/h</th></tr></thead>
+          <thead><tr><th>Línea / Proceso</th><th>% PT</th><th>% PT sin subprod.</th><th>% Útil</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Producto</th><th>Cajas/h</th></tr></thead>
           <tbody>
-            ${term.length ? term.map(p => `<tr><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span></td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '<span class="badge badge-yellow">Solo subprod.</span>' : badgeRend(p.rendPT)}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`).join('')
-              : '<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">Sin procesos terminados este día</td></tr>'}
-            ${semi.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span></td><td colspan="8" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
+            ${term.length ? term.map(p => `<tr><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span></td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '<span class="badge badge-yellow">Solo subprod.</span>' : badgeRend(p.rendPT)}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '--' : badgeRend(rendSinSub(p.mp, p.pt, (p.solido || 0) + (p.liquido || 0)))}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`).join('')
+              : '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Sin procesos terminados este día</td></tr>'}
+            ${semi.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span></td><td colspan="9" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
           </tbody>
         </table>`;
     }
@@ -528,6 +532,26 @@
         document.getElementById('rend-kpi-titulo-reproceso').textContent = tB;
         document.getElementById('rend-kpi-reproceso').textContent = vB;
       };
+      const dosPct = (a, b) => `<div style="display:flex; justify-content:center; gap:18px; align-items:flex-end;">
+          <div><div>${a}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT</div></div>
+          <div style="color:var(--green);"><div>${b}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT sin subprod.</div></div></div>`;
+      const setKpiHtml = (titulo, htmlValor, sub, tA, vA, tB, vB) => { setKpi(titulo, '', sub, tA, vA, tB, vB); document.getElementById('rend-kpi-global').innerHTML = htmlValor; };
+      // Filas con el mismo formato que Materia Prima: % PT, % PT sin subprod., M/P, PT, Subproducto, Desecho, Saldo
+      const filaBalance = (mp, pt, sub, des, saldo) => ({ mp, pt, sub, des, saldo, rend: mp > 0 ? pt / mp * 100 : null, rendSin: (mp - sub) > 0 ? pt / (mp - sub) * 100 : null });
+      const celdasBalance = f => `
+                  <td><span class="badge ${f.rend!=null && f.rend>=80?'badge-green':'badge-yellow'}">${f.rend == null ? '--' : f.rend.toFixed(2) + '%'}</span></td>
+                  <td>${f.rendSin == null ? (f.sub > 0 ? '<span class="badge badge-yellow">Todo subprod.</span>' : '--') : `<span class="badge ${f.rendSin>=80?'badge-green':'badge-yellow'}">${f.rendSin.toFixed(2)}%</span>`}</td>
+                  <td>${f.mp.toFixed(2)}</td>
+                  <td>${f.pt.toFixed(2)}</td>
+                  <td>${f.sub.toFixed(2)}</td>
+                  <td>${f.des.toFixed(2)}</td>
+                  <td>${f.saldo.toFixed(2)}</td>`;
+      const cabBalance = `<th>% PT</th><th>% PT sin subprod.</th><th>M/P a Procesar (t)</th><th>PT (t)</th><th>Subproducto (t)</th><th>Desecho (t)</th><th>Saldo M/P (t)</th>`;
+      const notaBalance = `<div style="font-size:0.7rem; color:var(--text-muted); padding:8px 12px; white-space:normal;">
+            <b>% PT</b> = PT / toda la M/P a procesar.<br>
+            <b>% PT sin subprod.</b> = PT / (M/P − subproducto): rendimiento de la fruta que siguió hacia producto terminado, sin contar lo que se derivó a subproducto (crumble, jugo, cut-tip, etc.).<br>
+            <b>Saldo M/P</b> = materia prima del lote que aún no se procesa.
+          </div>`;
       const m5Tot = (dataTemp.matriz5 || []).filter(r => r.especie && !/especie|matriz|total/i.test(r.especie));
       const mpTot = sumF(m5Tot, 'entradaTon'), ptTot = sumF(m5Tot, 'ptTon'), subTot = sumF(m5Tot, 'totalSubprodTon');
 
@@ -577,9 +601,9 @@
         });
         const pct = v => v == null ? '--' : v.toFixed(2) + '%';
         const des2 = filas.reduce((a, f) => a + f.des, 0), sal2 = filas.reduce((a, f) => a + f.saldo, 0), sub2 = filas.reduce((a, f) => a + f.sub, 0);
-        setKpi('Rendimiento Global PT', dataTemp.kpis.rendimientoGlobal, `${textoEntrada}: ${dataTemp.kpis.entradaTon} t | ${textoPT}: ${dataTemp.kpis.terminadoTon} t`,
-          '% PT sin subprod.', pctF(nF(dataTemp.kpis.terminadoTon) / (nF(dataTemp.kpis.entradaTon) - sub2) * 100),
-          'Saldo M/P sin procesar', `${sal2.toFixed(2)} t`);
+        setKpiHtml('Rendimiento Global', dosPct(dataTemp.kpis.rendimientoGlobal, pctF(nF(dataTemp.kpis.terminadoTon) / (nF(dataTemp.kpis.entradaTon) - sub2) * 100)),
+          `${textoEntrada}: ${dataTemp.kpis.entradaTon} t | ${textoPT}: ${dataTemp.kpis.terminadoTon} t`,
+          'Subproducto', `${sub2.toFixed(2)} t`, 'Saldo M/P sin procesar', `${sal2.toFixed(2)} t`);
         html = `
           <div class="table-title">Rendimiento por Materia Prima (${temp})</div>
           <table>
@@ -617,22 +641,29 @@
 
       // --- MATRIZ 3: POR PRODUCTOR ---
       } else if (matrizRendActiva === 'm3') {
-        const listaM3 = dataTemp.matriz3.filter(r => r.productor && !r.productor.toLowerCase().includes('productor') && !r.productor.toLowerCase().includes('matriz'));
-        const mp3 = sumF(listaM3, 'recepTon'), pt3 = sumF(listaM3, 'ptTon');
-        setKpi('Rendimiento Productores', pctF(pt3 / mp3 * 100), `M/P: ${mp3.toFixed(2)} t | PT: ${pt3.toFixed(2)} t`,
-          'Productores', String(listaM3.length), 'Lotes', String(Math.round(sumF(listaM3, 'lotes'))));
-        html = `
+        const listaM3 = dataTemp.matriz3.filter(r => r.productor && !r.productor.toLowerCase().includes('matriz') && !/^total/i.test(r.productor.trim()) && (!r.productor.toLowerCase().includes('productor') || /^otros/i.test(r.productor.trim())));
+        const conAux3 = listaM3.some(r => r.subprodTon != null);
+        const f3 = listaM3.map(r => ({ r, f: filaBalance(nF(r.recepTon), nF(r.ptTon), nF(r.subprodTon), nF(r.desechoTon), nF(r.saldoTon)) }));
+        const T3 = f3.reduce((a, x) => ({ mp: a.mp + x.f.mp, pt: a.pt + x.f.pt, sub: a.sub + x.f.sub }), { mp: 0, pt: 0, sub: 0 });
+        setKpiHtml('Rendimiento Productores', conAux3 ? dosPct(pctF(T3.pt / T3.mp * 100), pctF(T3.pt / (T3.mp - T3.sub) * 100)) : pctF(T3.pt / T3.mp * 100),
+          `M/P: ${T3.mp.toFixed(2)} t | PT: ${T3.pt.toFixed(2)} t`,
+          'Productores', String(listaM3.filter(r => !/^otros/i.test(r.productor.trim())).length) + (listaM3.some(r => /^otros/i.test(r.productor.trim())) ? ' + otros' : ''),
+          'Lotes', String(Math.round(sumF(listaM3, 'lotes'))));
+        html = conAux3 ? `
           <div class="table-title">Rendimiento por Productor / Proveedor (${temp})</div>
           <table>
-            <thead>
-              <tr>
-                <th>Productor / Materia Prima</th>
-                <th>% Rend</th>
-                <th>M/P a Procesar (t)</th>
-                <th>PT Obtenido (t)</th>
-                <th>Lotes</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Productor / Materia Prima</th>${cabBalance}<th>Lotes</th></tr></thead>
+            <tbody>
+              ${f3.map(x => `
+                <tr>
+                  <td><strong>${x.r.productor}</strong><br><small style="color:var(--text-muted)">${x.r.materiaPrima}</small></td>${celdasBalance(x.f)}
+                  <td>${x.r.lotes || '--'}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>${notaBalance}` : `
+          <div class="table-title">Rendimiento por Productor / Proveedor (${temp})</div>
+          <table>
+            <thead><tr><th>Productor / Materia Prima</th><th>% Rend</th><th>M/P a Procesar (t)</th><th>PT Obtenido (t)</th><th>Lotes</th></tr></thead>
             <tbody>
               ${listaM3.map(r => `
                 <tr>
@@ -647,24 +678,29 @@
 
       // --- MATRIZ 4: EVOLUCIÓN MENSUAL ---
       } else if (matrizRendActiva === 'm4') {
-        const listaM4 = dataTemp.matriz4.filter(r => r.mes && !r.mes.toLowerCase().includes('mes') && !r.mes.toLowerCase().includes('matriz'));
-        const conDatos4 = listaM4.filter(r => nF(r.entradaTon) > 0);
-        const ult4 = conDatos4[conDatos4.length - 1] || {};
-        setKpi(`Rendimiento PT ${ult4.mes || 'último mes'}`, ult4.rendPT || '--', `M/P: ${ult4.entradaTon || '--'} t | PT: ${ult4.ptTon || '--'} t`,
+        const listaM4 = dataTemp.matriz4.filter(r => r.mes && !r.mes.toLowerCase().includes('mes') && !r.mes.toLowerCase().includes('matriz') && nF(r.entradaTon) > 0);
+        const conAux4 = listaM4.some(r => r.subprodTon != null);
+        const ult4 = listaM4[listaM4.length - 1] || {};
+        const fU = filaBalance(nF(ult4.entradaTon), nF(ult4.ptTon), nF(ult4.subprodTon), nF(ult4.desechoTon), nF(ult4.saldoTon));
+        setKpiHtml(`Rendimiento ${ult4.mes || 'último mes'}`, conAux4 ? dosPct(ult4.rendPT || '--', pctF(fU.rendSin)) : (ult4.rendPT || '--'),
+          `M/P: ${ult4.entradaTon || '--'} t | PT: ${ult4.ptTon || '--'} t`,
           `Merma ${ult4.mes || ''}`, ult4.merma || '--', `Reproceso ${ult4.mes || ''}`, ult4.reproceso || '--');
-        html = `
+        html = conAux4 ? `
           <div class="table-title">Evolución Mensual de la Temporada (${temp})</div>
           <table>
-            <thead>
-              <tr>
-                <th>Mes / Año</th>
-                <th>% Rend PT</th>
-                <th>% Merma</th>
-                <th>% Reproceso</th>
-                <th>M/P a Procesar (t)</th>
-                <th>PT Conforme (t)</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Mes / Año</th>${cabBalance}<th>% Merma</th><th>% Reproceso</th></tr></thead>
+            <tbody>
+              ${listaM4.map(r => `
+                <tr>
+                  <td><strong>${r.mes}</strong></td>${celdasBalance(filaBalance(nF(r.entradaTon), nF(r.ptTon), nF(r.subprodTon), nF(r.desechoTon), nF(r.saldoTon)))}
+                  <td>${r.merma || '--'}</td>
+                  <td>${r.reproceso || '--'}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>${notaBalance}` : `
+          <div class="table-title">Evolución Mensual de la Temporada (${temp})</div>
+          <table>
+            <thead><tr><th>Mes / Año</th><th>% Rend PT</th><th>% Merma</th><th>% Reproceso</th><th>M/P a Procesar (t)</th><th>PT Conforme (t)</th></tr></thead>
             <tbody>
               ${listaM4.map(r => `
                 <tr>
