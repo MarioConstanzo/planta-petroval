@@ -69,6 +69,15 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.78rem; min-width: 100%; white-space: nowrap; }
     th { background: #f8fafc; padding: 10px 10px; text-align: left; font-weight: 700; color: var(--text-main); border-bottom: 2px solid var(--border); }
     td { padding: 10px 10px; border-bottom: 1px solid #f1f5f9; }
+    /* Lectura en tablas anchas: 1a columna fija, filas alternadas y fila marcada al tocar */
+    tbody tr { background: #ffffff; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr.fila-sel { background: #fff4c2 !important; }
+    tbody tr.fila-sel td:first-child { box-shadow: inset 4px 0 0 var(--orange), 2px 0 4px rgba(0,0,0,0.08); }
+    th:first-child, td:first-child { position: sticky; left: 0; z-index: 2; background: inherit; white-space: normal; min-width: 92px; max-width: 150px; box-shadow: 2px 0 4px rgba(0,0,0,0.06); }
+    th:first-child { background: #f8fafc; z-index: 3; }
+    td[colspan]:first-child { max-width: none; white-space: nowrap; }
+    .sub-id { display: block; font-size: 0.65rem; color: var(--text-muted); font-weight: 600; }
     .badge { display: inline-block; padding: 3px 6px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
     .badge-green { background: #e2f5e1; color: var(--green); }
     .badge-red { background: #fce8e6; color: var(--red); }
@@ -210,7 +219,8 @@
 
     <div class="table-container" id="rd-tabla-recepcion"></div>
     <div class="table-container" id="rd-tabla-procesos"></div>
-    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px;" id="rd-nota"></div>
+    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); ver % Útil. Toca una fila para marcarla.</div>
+    <div style="font-size:0.7rem; color:var(--text-muted); padding:6px 4px 10px;" id="rd-nota"></div>
   </div>
 
   <!-- ==================== PESTAÑA 3: BANDEJAS ==================== -->
@@ -420,9 +430,9 @@
       document.getElementById('rd-tabla-recepcion').innerHTML = `
         <div class="table-title">Recepción del Día — ${dia}</div>
         <table>
-          <thead><tr><th>Especie</th><th>Tipo</th><th>Tarjas</th><th>Envases</th><th>Tipo envase</th><th>Productores</th><th>Neto (kg)</th></tr></thead>
+          <thead><tr><th>Especie</th><th>Neto (kg)</th><th>Tipo</th><th>Productores</th><th>Tarjas</th><th>Envases</th><th>Tipo envase</th></tr></thead>
           <tbody>
-            ${rec.length ? rec.map(r => `<tr><td><b>${r.especie}</b></td><td>${r.tipo}</td><td>${fmtN(r.tarjas)}</td><td>${fmtN(r.envases)}</td><td style="font-size:0.7rem;">${r.envase}</td><td style="font-size:0.7rem;">${r.productores}</td><td><b>${fmtN(r.kg)}</b></td></tr>`).join('')
+            ${rec.length ? rec.map(r => `<tr><td><b>${r.especie}</b></td><td><b>${fmtN(r.kg)}</b></td><td>${r.tipo}</td><td style="font-size:0.7rem;">${r.productores}</td><td>${fmtN(r.tarjas)}</td><td>${fmtN(r.envases)}</td><td style="font-size:0.7rem;">${r.envase}</td></tr>`).join('')
               : '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Sin recepciones este día</td></tr>'}
           </tbody>
         </table>`;
@@ -430,11 +440,11 @@
       document.getElementById('rd-tabla-procesos').innerHTML = `
         <div class="table-title">Rendimiento de Procesos — ${dia}</div>
         <table>
-          <thead><tr><th>Proceso</th><th>Línea</th><th>Producto</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>% PT</th><th>% Útil</th><th>Cajas/h</th></tr></thead>
+          <thead><tr><th>Línea / Proceso</th><th>% PT</th><th>% Útil</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Producto</th><th>Cajas/h</th></tr></thead>
           <tbody>
-            ${term.length ? term.map(p => `<tr><td>${p.idproceso}</td><td style="font-size:0.7rem;"><b>${p.linea}</b></td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td>${badgeRend(p.rendPT)}</td><td>${fmtP(p.rendUtil)}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`).join('')
-              : '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Sin procesos terminados este día</td></tr>'}
-            ${semi.map(p => `<tr style="color:var(--text-muted);"><td>${p.idproceso}</td><td style="font-size:0.7rem;">${p.linea}</td><td colspan="8" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
+            ${term.length ? term.map(p => `<tr><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span></td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '<span class="badge badge-yellow">Solo subprod.</span>' : badgeRend(p.rendPT)}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`).join('')
+              : '<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">Sin procesos terminados este día</td></tr>'}
+            ${semi.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span></td><td colspan="8" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
           </tbody>
         </table>`;
     }
@@ -893,6 +903,15 @@
         deferredPrompt = null;
         document.getElementById('install-banner').style.display = 'none';
       }
+    });
+
+    // Marca la fila tocada para no perder el hilo al desplazar la tabla hacia el lado
+    document.addEventListener('click', ev => {
+      const tr = ev.target.closest('tbody tr');
+      if (!tr || ev.target.closest('button, a, input, select')) return;
+      const marcada = tr.classList.contains('fila-sel');
+      tr.closest('tbody').querySelectorAll('tr.fila-sel').forEach(x => x.classList.remove('fila-sel'));
+      if (!marcada) tr.classList.add('fila-sel');
     });
 
     actualizarEstadoRed();
