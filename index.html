@@ -154,7 +154,7 @@
       <button class="subnav-btn" data-matriz="m3" onclick="cambiarMatrizRend('m3', this)">Por Productor</button>
       <button class="subnav-btn" data-matriz="m5" onclick="cambiarMatrizRend('m5', this)">Subproductos</button>
       <button class="subnav-btn" id="btn-sub-empaque" data-matriz="empaque" onclick="cambiarMatrizRend('empaque', this)">📦 Rend. Empaque</button>
-      <button class="subnav-btn" id="btn-sub-pendientes" data-matriz="pendientes" onclick="cambiarMatrizRend('pendientes', this)">⏳ Pendientes (WIP)</button>
+      <!-- Pendientes (WIP) oculto por ahora: <button class="subnav-btn" id="btn-sub-pendientes" data-matriz="pendientes" onclick="cambiarMatrizRend('pendientes', this)">⏳ Pendientes (WIP)</button> -->
       <button class="subnav-btn" data-matriz="m4" onclick="cambiarMatrizRend('m4', this)">Evolución Mensual</button>
     </div>
 
@@ -545,31 +545,52 @@
       // --- MATRIZ 2: POR MATERIA PRIMA ---
       } else if (matrizRendActiva === 'm2') {
         const listaM2 = dataTemp.matriz2.filter(r => r.especie && !r.especie.toLowerCase().includes('especie') && !r.especie.toLowerCase().includes('matriz'));
+        const num = v => { const n = parseFloat(String(v || '0').replace(',', '.')); return isNaN(n) ? 0 : n; };
+        const m5 = {};
+        (dataTemp.matriz5 || []).forEach(r => { if (r.especie) m5[r.especie.trim().toUpperCase()] = r; });
+        const filas = listaM2.map(r => {
+          const mp = num(r.entradaTon), pt = num(r.ptTon), des = num(r.desechoTon), resto = num(r.subprodTon);
+          const s5 = m5[r.especie.trim().toUpperCase()];
+          const sub = s5 ? num(s5.totalSubprodTon) : resto;
+          const saldo = Math.max(resto - sub, 0);
+          const base = mp - sub;
+          return { r, mp, pt, des, sub, saldo, rendSin: base > 0 ? pt / base * 100 : null };
+        });
+        const pct = v => v == null ? '--' : v.toFixed(2) + '%';
         html = `
           <div class="table-title">Rendimiento por Materia Prima (${temp})</div>
           <table>
             <thead>
               <tr>
                 <th>Especie / Materia Prima</th>
-                <th>% Rend PT</th>
+                <th>% PT</th>
+                <th>% PT sin subprod.</th>
                 <th>M/P a Procesar (t)</th>
                 <th>PT Conforme (t)</th>
-                <th>Subprod (t)</th>
+                <th>Subproducto (t)</th>
                 <th>Desecho (t)</th>
+                <th>Saldo M/P (t)</th>
               </tr>
             </thead>
             <tbody>
-              ${listaM2.map(r => `
+              ${filas.map(f => `
                 <tr>
-                  <td><strong>${r.especie}</strong></td>
-                  <td><span class="badge ${parseFloat(r.rendPT)>=80?'badge-green':'badge-yellow'}">${r.rendPT}</span></td>
-                  <td>${r.entradaTon}</td>
-                  <td>${r.ptTon}</td>
-                  <td>${r.subprodTon || '0.00'}</td>
-                  <td>${r.desechoTon || '0.00'}</td>
+                  <td><strong>${f.r.especie}</strong></td>
+                  <td><span class="badge ${parseFloat(f.r.rendPT)>=80?'badge-green':'badge-yellow'}">${f.r.rendPT}</span></td>
+                  <td><span class="badge ${f.rendSin!=null && f.rendSin>=80?'badge-green':'badge-yellow'}">${pct(f.rendSin)}</span></td>
+                  <td>${f.r.entradaTon}</td>
+                  <td>${f.r.ptTon}</td>
+                  <td>${f.sub.toFixed(2)}</td>
+                  <td>${f.r.desechoTon || '0.00'}</td>
+                  <td>${f.saldo.toFixed(2)}</td>
                 </tr>`).join('')}
             </tbody>
-          </table>`;
+          </table>
+          <div style="font-size:0.7rem; color:var(--text-muted); padding:8px 12px; white-space:normal;">
+            <b>% PT</b> = PT / toda la M/P a procesar.<br>
+            <b>% PT sin subprod.</b> = PT / (M/P − subproducto): rendimiento de la fruta que siguió hacia producto terminado, sin contar lo que se derivó a subproducto (crumble, jugo, cut-tip, etc.).<br>
+            <b>Saldo M/P</b> = materia prima del lote que aún no se procesa.
+          </div>`;
 
       // --- MATRIZ 3: POR PRODUCTOR ---
       } else if (matrizRendActiva === 'm3') {
