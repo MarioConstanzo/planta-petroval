@@ -87,6 +87,38 @@
 
     .search-box { width: 100%; padding: 10px 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.85rem; margin-bottom: 10px; outline: none; }
     .alerta-error { background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 10px; margin-bottom: 12px; font-size: 0.8rem; display: none; }
+
+    /* ==================== VISTA PC (pantallas anchas) ==================== */
+    @media (min-width: 1024px) {
+      body { padding-bottom: 40px; }
+      header { flex-direction: row; justify-content: space-between; padding: 10px 32px; }
+      .logo-container { max-width: 170px; margin-bottom: 0; }
+      header .subtitle { font-size: 0.9rem; }
+      .status-bar { padding: 8px 32px; }
+      .tabs { justify-content: center; gap: 8px; }
+      .tab-btn { flex: 0 0 auto; padding: 14px 34px; font-size: 0.92rem; }
+      .content-section, #box-error { max-width: 1320px; margin-left: auto; margin-right: auto; }
+      .content-section { padding: 22px 32px; }
+      .season-selector-container { max-width: 420px; }
+      .kpi-card-centered .kpi-value { font-size: 2.2rem; }
+      .kpi-fila { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: stretch; margin-bottom: 16px; }
+      .kpi-fila .kpi-card-centered, .kpi-fila .kpi-grid-duo { margin-bottom: 0; }
+      .kpi-fila .kpi-card-small { display: flex; flex-direction: column; justify-content: center; }
+      .subnav-tabs { flex-wrap: wrap; overflow: visible; }
+      .subnav-btn { font-size: 0.82rem; padding: 9px 16px; }
+      .search-box { max-width: 520px; }
+      table { font-size: 0.86rem; }
+      th, td { padding: 11px 14px; }
+      th:first-child, td:first-child { max-width: 300px; min-width: 160px; }
+      .table-title { font-size: 0.9rem; }
+      tbody tr:hover { background: #eef4ff; }
+      .rd-top { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+      .rd-top .table-container { margin-top: 0; }
+      .rd-dia-grid { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+      .rd-dia-grid .kpi-grid-duo { grid-template-columns: 1fr; margin-bottom: 0; }
+      .rd-dia-grid .table-container { margin-top: 0; }
+      .btn-sync-float { bottom: 28px; right: 28px; }
+    }
   </style>
 </head>
 <body>
@@ -133,6 +165,7 @@
       </select>
     </div>
 
+    <div class="kpi-fila">
     <div class="kpi-card-centered">
       <div class="kpi-title" id="rend-kpi-titulo-global">Rendimiento Global PT</div>
       <div class="kpi-value" id="rend-kpi-global">--%</div>
@@ -148,6 +181,7 @@
         <div class="kpi-title" id="rend-kpi-titulo-reproceso">Tasa Reproceso</div>
         <div class="kpi-value" style="color:var(--orange); font-size:1.2rem; font-weight:800;" id="rend-kpi-reproceso">--%</div>
       </div>
+    </div>
     </div>
 
     <!-- Sub-pestañas: Materia Prima, Etapas, Productor, Subproductos, Empaque, WIP y Evolución Mensual al final -->
@@ -194,6 +228,7 @@
 
   <!-- ==================== PESTAÑA 4: REPORTE DIARIO ==================== -->
   <div id="tab-diario" class="content-section active">
+    <div class="rd-top">
     <div class="kpi-card-centered">
       <div class="kpi-title" id="rd-sem-titulo">Rendimiento PT de la Semana</div>
       <div class="kpi-value" id="rd-sem-rend">--%</div>
@@ -201,12 +236,14 @@
       <div class="kpi-sub" id="rd-sem-rec" style="font-size:0.75rem; color:var(--text-muted);">Recepción semana: -- t</div>
     </div>
     <div class="table-container" id="rd-tabla-semana"></div>
+    </div>
 
     <div class="season-selector-container" style="margin-top:14px;">
       <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Día:</label>
       <select id="select-rd-dia" class="season-selector" onchange="renderizarDia()"></select>
     </div>
 
+    <div class="rd-dia-grid">
     <div class="kpi-grid-duo">
       <div class="kpi-card-small" style="border-left-color:var(--green);">
         <div class="kpi-title">Recepcionado</div>
@@ -221,6 +258,7 @@
     </div>
 
     <div class="table-container" id="rd-tabla-recepcion"></div>
+    </div>
     <div class="table-container" id="rd-tabla-procesos"></div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"% PT" = PT / M/P procesada. "% PT sin subprod." = PT / (M/P − subproducto). "Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); ver % Útil. Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver sus subproductos.</div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:6px 4px 10px;" id="rd-nota"></div>
