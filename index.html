@@ -531,7 +531,7 @@
       const elR = document.getElementById('rd-dia-repro');
       if (reproDia.length) {
         elR.style.color = '#b45309';
-        elR.innerHTML = '♻ Reproceso: ' + reproDia.map(x => `${fmtT(x.t)} t al proceso ${x.idproceso} (${x.subproducto.replace(/^Desde proceso /, 'desde ')})`).join('; ');
+        elR.innerHTML = '♻ Reproceso: ' + reproDia.map(x => { const m = x.subproducto.match(/^Desde proceso (\d+) \((.*)\)$/); return m ? `${fmtT(x.t)} t (${m[2]}) del proceso ${m[1]} al ${x.idproceso}` : `${fmtT(x.t)} t al proceso ${x.idproceso}`; }).join('; ');
       } else {
         elR.style.color = 'var(--green)';
         elR.textContent = '✓ Sin reproceso';
