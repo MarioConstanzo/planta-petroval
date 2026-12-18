@@ -425,7 +425,7 @@
       if (sig && sig.classList.contains('fila-detalle')) { sig.remove(); if (lbl) lbl.textContent = txtAbrir; return; }
       const det = document.createElement('tr');
       det.className = 'fila-detalle';
-      det.innerHTML = `<td colspan="${colspan}" style="background:#eef2ff; padding:6px 6px 10px; max-width:none; white-space:normal; position:static; box-shadow:none;">${htmlInterno}</td>`;
+      det.innerHTML = `<td colspan="${colspan}" style="background:#eef2ff; padding:6px 6px 10px; max-width:none; white-space:normal; position:static; box-shadow:none;"><div style="position:sticky; left:6px; width:calc(100vw - 56px); max-width:640px;">${htmlInterno}</div></td>`;
       tr.after(det);
       if (lbl) lbl.textContent = txtCerrar;
     }
