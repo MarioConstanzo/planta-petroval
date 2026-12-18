@@ -105,6 +105,7 @@
     <button class="tab-btn active" onclick="cambiarPestañaPrincipal('rendimiento')"><i class="fa-solid fa-chart-line"></i> Rendimiento</button>
     <button class="tab-btn" onclick="cambiarPestañaPrincipal('recepcion')"><i class="fa-solid fa-truck-ramp-box"></i> Recepciones</button>
     <button class="tab-btn" onclick="cambiarPestañaPrincipal('bandejas')"><i class="fa-solid fa-boxes-stacked"></i> Bandejas</button>
+    <button class="tab-btn" onclick="cambiarPestañaPrincipal('diario')"><i class="fa-solid fa-calendar-day"></i> Diario</button>
   </div>
 
   <!-- ==================== PESTAÑA 1: RENDIMIENTO ==================== -->
@@ -177,6 +178,39 @@
     <input type="text" class="search-box" id="buscar-recepcion" placeholder="🔍 Filtrar producto o productor..." onkeyup="filtrarRecepciones()">
 
     <div class="table-container" id="contenedor-tabla-recepcion"></div>
+  </div>
+
+  <!-- ==================== PESTAÑA 4: REPORTE DIARIO ==================== -->
+  <div id="tab-diario" class="content-section">
+    <div class="kpi-card-centered">
+      <div class="kpi-title" id="rd-sem-titulo">Rendimiento PT de la Semana</div>
+      <div class="kpi-value" id="rd-sem-rend">--%</div>
+      <div class="kpi-sub" id="rd-sem-sub">M/P procesada: -- t | PT: -- t</div>
+      <div class="kpi-sub" id="rd-sem-rec" style="font-size:0.75rem; color:var(--text-muted);">Recepción semana: -- t</div>
+    </div>
+    <div class="table-container" id="rd-tabla-semana"></div>
+
+    <div class="season-selector-container" style="margin-top:14px;">
+      <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Día:</label>
+      <select id="select-rd-dia" class="season-selector" onchange="renderizarDia()"></select>
+    </div>
+
+    <div class="kpi-grid-duo">
+      <div class="kpi-card-small" style="border-left-color:var(--green);">
+        <div class="kpi-title">Recepcionado</div>
+        <div class="kpi-value" style="color:var(--green); font-size:1.2rem; font-weight:800;" id="rd-dia-rec">-- t</div>
+        <div class="kpi-sub" style="font-size:0.7rem; color:var(--text-muted);" id="rd-dia-rec-sub">--</div>
+      </div>
+      <div class="kpi-card-small" style="border-left-color:var(--primary);">
+        <div class="kpi-title">Rend. PT del Día</div>
+        <div class="kpi-value" style="color:var(--primary); font-size:1.2rem; font-weight:800;" id="rd-dia-rend">--%</div>
+        <div class="kpi-sub" style="font-size:0.7rem; color:var(--text-muted);" id="rd-dia-rend-sub">--</div>
+      </div>
+    </div>
+
+    <div class="table-container" id="rd-tabla-recepcion"></div>
+    <div class="table-container" id="rd-tabla-procesos"></div>
+    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px;" id="rd-nota"></div>
   </div>
 
   <!-- ==================== PESTAÑA 3: BANDEJAS ==================== -->
@@ -326,6 +360,83 @@
       alCambiarTemporadaRendimiento();
       renderizarRecepciones();
       renderizarBandejas();
+      renderizarReporteDiario();
+    }
+
+    // ========================================================
+    // 4. REPORTE DIARIO (semana en curso + detalle por día)
+    // ========================================================
+    const fmtT = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    const fmtP = v => (v == null ? '--' : (v * 100).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
+    const fmtN = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { maximumFractionDigits: 0 }));
+    const badgeRend = v => v == null ? '<span class="badge badge-yellow">--</span>'
+      : `<span class="badge ${v >= 0.85 ? 'badge-green' : v >= 0.75 ? 'badge-yellow' : 'badge-red'}">${fmtP(v)}</span>`;
+
+    function renderizarReporteDiario() {
+      const rd = datosGlobales && datosGlobales.reporteDiario;
+      const sel = document.getElementById('select-rd-dia');
+      if (!rd || !rd.dias || !rd.dias.length) {
+        document.getElementById('rd-tabla-semana').innerHTML = '<div class="table-title">Sin datos de reporte diario</div>';
+        return;
+      }
+      const s = rd.semana || {};
+      document.getElementById('rd-sem-titulo').textContent = 'Rendimiento PT ' + (s.dia ? s.dia.replace('SEMANA', 'Semana') : 'de la Semana');
+      document.getElementById('rd-sem-rend').textContent = fmtP(s.rendPT);
+      document.getElementById('rd-sem-sub').textContent = `M/P procesada: ${fmtT(s.mpProcesada)} t | PT: ${fmtT(s.pt)} t | Rend. útil: ${fmtP(s.rendUtil)}`;
+      document.getElementById('rd-sem-rec').textContent = `Recepción semana: ${fmtT(s.recepcion)} t (Compra ${fmtT(s.compra)} | Servicio ${fmtT(s.servicio)} | Guarda ${fmtT(s.guarda)} | Congelado ${fmtT(s.congelado)})`;
+
+      document.getElementById('rd-tabla-semana').innerHTML = `
+        <div class="table-title">Resumen de la Semana por Día</div>
+        <table>
+          <thead><tr><th>Día</th><th>Recepción (t)</th><th>M/P procesada (t)</th><th>PT (t)</th><th>Desecho (t)</th><th>Semielab. (t)</th><th>% PT</th></tr></thead>
+          <tbody>
+            ${rd.dias.map(d => `<tr><td><b>${d.dia}</b></td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td><td>${badgeRend(d.rendPT)}</td></tr>`).join('')}
+            <tr style="font-weight:800; background:#f1f5f9;"><td>Semana</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td><td>${badgeRend(s.rendPT)}</td></tr>
+          </tbody>
+        </table>`;
+
+      const previo = sel.value;
+      sel.innerHTML = rd.dias.map(d => `<option value="${d.dia}">${d.dia}</option>`).join('');
+      sel.value = rd.dias.some(d => d.dia === previo) ? previo : rd.dias[rd.dias.length - 1].dia;
+      document.getElementById('rd-nota').textContent = rd.nota || '';
+      renderizarDia();
+    }
+
+    function renderizarDia() {
+      const rd = datosGlobales && datosGlobales.reporteDiario;
+      if (!rd) return;
+      const dia = document.getElementById('select-rd-dia').value;
+      const d = rd.dias.find(x => x.dia === dia) || {};
+      const rec = rd.recepcion.filter(r => r.dia === dia);
+      const pro = rd.procesos.filter(r => r.dia === dia);
+      const term = pro.filter(p => p.estado !== 'Semielaborado');
+      const semi = pro.filter(p => p.estado === 'Semielaborado');
+
+      document.getElementById('rd-dia-rec').textContent = `${fmtT(d.recepcion)} t`;
+      document.getElementById('rd-dia-rec-sub').textContent = `${fmtN(d.tarjas)} tarjas | Compra ${fmtT(d.compra)} | Servicio ${fmtT(d.servicio)}` + (d.guarda ? ` | Guarda ${fmtT(d.guarda)}` : '') + (d.congelado ? ` | Cong. ${fmtT(d.congelado)}` : '');
+      document.getElementById('rd-dia-rend').textContent = fmtP(d.rendPT);
+      document.getElementById('rd-dia-rend-sub').textContent = `${fmtT(d.mpProcesada)} t M/P → ${fmtT(d.pt)} t PT | ${fmtN(term.length)} procesos`;
+
+      document.getElementById('rd-tabla-recepcion').innerHTML = `
+        <div class="table-title">Recepción del Día — ${dia}</div>
+        <table>
+          <thead><tr><th>Especie</th><th>Tipo</th><th>Tarjas</th><th>Envases</th><th>Tipo envase</th><th>Productores</th><th>Neto (kg)</th></tr></thead>
+          <tbody>
+            ${rec.length ? rec.map(r => `<tr><td><b>${r.especie}</b></td><td>${r.tipo}</td><td>${fmtN(r.tarjas)}</td><td>${fmtN(r.envases)}</td><td style="font-size:0.7rem;">${r.envase}</td><td style="font-size:0.7rem;">${r.productores}</td><td><b>${fmtN(r.kg)}</b></td></tr>`).join('')
+              : '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Sin recepciones este día</td></tr>'}
+          </tbody>
+        </table>`;
+
+      document.getElementById('rd-tabla-procesos').innerHTML = `
+        <div class="table-title">Rendimiento de Procesos — ${dia}</div>
+        <table>
+          <thead><tr><th>Proceso</th><th>Línea</th><th>Producto</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>% PT</th><th>% Útil</th><th>Cajas/h</th></tr></thead>
+          <tbody>
+            ${term.length ? term.map(p => `<tr><td>${p.idproceso}</td><td style="font-size:0.7rem;"><b>${p.linea}</b></td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td>${badgeRend(p.rendPT)}</td><td>${fmtP(p.rendUtil)}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`).join('')
+              : '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Sin procesos terminados este día</td></tr>'}
+            ${semi.map(p => `<tr style="color:var(--text-muted);"><td>${p.idproceso}</td><td style="font-size:0.7rem;">${p.linea}</td><td colspan="8" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
+          </tbody>
+        </table>`;
     }
 
     // ========================================================
