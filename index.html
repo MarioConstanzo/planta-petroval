@@ -257,12 +257,18 @@
         <div class="kpi-value" style="color:var(--primary); font-size:1.2rem; font-weight:800;" id="rd-dia-rend">--%</div>
         <div class="kpi-sub" style="font-size:0.7rem; color:var(--text-muted);" id="rd-dia-rend-sub">--</div>
       </div>
+      <div class="kpi-card-small kpi-procesos" style="border-left-color:var(--orange); grid-column: 1 / -1;">
+        <div class="kpi-title">Procesos del Día</div>
+        <div class="kpi-value" style="color:var(--orange); font-size:1.2rem; font-weight:800;" id="rd-dia-proc">--</div>
+        <div class="kpi-sub" style="font-size:0.7rem; color:var(--text-muted);" id="rd-dia-proc-sub">--</div>
+        <div class="kpi-sub" style="font-size:0.72rem; font-weight:700; margin-top:4px;" id="rd-dia-repro">--</div>
+      </div>
     </div>
 
     <div class="table-container" id="rd-tabla-recepcion"></div>
     </div>
     <div class="table-container" id="rd-tabla-procesos"></div>
-    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"% PT" = PT / M/P procesada. "% PT sin subprod." = PT / (M/P − subproducto). "Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); ver % Útil. Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver sus subproductos.</div>
+    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"% PT" = PT / M/P procesada. "% PT sin subprod." = PT / (M/P − subproducto). "Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); se muestra el % que salió como subproducto. ♻ = proceso con reproceso (fruta que sale de un proceso y vuelve a entrar a otro). Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver todas sus salidas (PT, subproductos, desecho, saldo y reproceso).</div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:6px 4px 10px;" id="rd-nota"></div>
   </div>
 
@@ -423,7 +429,11 @@
     const fmtP = v => (v == null ? '--' : (v * 100).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
     const fmtN = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { maximumFractionDigits: 0 }));
     // % PT sin subprod. = PT / (M/P − subproducto sólido y líquido)
-    const rendSinSub = (mp, pt, sub) => (mp != null && pt != null && (mp - (sub || 0)) > 0) ? pt / (mp - (sub || 0)) : null;
+    // Las toneladas vienen redondeadas a 2 decimales: el % nunca puede pasar de 100%
+    const tope = v => v == null ? null : Math.min(v, 1);
+    const rendSinSub = (mp, pt, sub) => (mp != null && pt != null && (mp - (sub || 0)) > 0) ? tope(pt / (mp - (sub || 0))) : null;
+    // por proceso: M/P − subproducto = PT + desecho + saldo (evita el error de redondeo)
+    const rendSinSubProc = p => { const base = (p.pt || 0) + (p.desecho || 0) + (p.saldo || 0); return base > 0 ? tope((p.pt || 0) / base) : null; };
     const badgeRend = v => v == null ? '<span class="badge badge-yellow">--</span>'
       : `<span class="badge ${v >= 0.85 ? 'badge-green' : v >= 0.75 ? 'badge-yellow' : 'badge-red'}">${fmtP(v)}</span>`;
 
@@ -486,17 +496,22 @@
       filaDesplegable(tr, 3, html, '.sub-id', '▸ ver productores', '▾ ocultar productores');
     }
 
+    const COLOR_TIPO = { 'PT': '#1e7d32', 'Sólido': '#334084', 'Líquido': '#0e7490', 'Desecho': '#b91c1c', 'Saldo M/P': '#64748b', 'Reproceso salida': '#b45309', 'Reproceso entrada': '#b45309' };
     function toggleDetalleSubprodProceso(tr, id) {
       const rd = datosGlobales.reporteDiario;
       const p = (rd.procesos || []).find(x => x.idproceso === id) || {};
       const lista = (rd.subproductosProceso || []).filter(x => x.idproceso === id);
-      const tot = lista.reduce((a, x) => a + (x.t || 0), 0);
+      const salidas = lista.filter(x => !/^Reproceso/.test(x.tipo));
+      const repro = lista.filter(x => /^Reproceso/.test(x.tipo));
+      const tot = salidas.reduce((a, x) => a + (x.t || 0), 0);
+      const fila = x => `<tr${/^Reproceso/.test(x.tipo) ? ' style="background:#fff7e6;"' : ''}><td ${tdPlano}><b>${x.subproducto}</b></td><td style="color:${COLOR_TIPO[x.tipo] || 'inherit'}; font-weight:700;">${x.tipo}</td><td>${fmtT(x.t)}</td><td>${/^Reproceso/.test(x.tipo) ? '—' : fmtP(tot ? x.t / tot : null)}</td><td>${fmtN(x.cajas)}</td></tr>`;
       const html = `<table ${estiloSub}>
-          <thead><tr><th ${tdPlano}>Subproducto</th><th>Tipo</th><th>t</th><th>% de la M/P</th><th>Cajas</th></tr></thead>
-          <tbody>${lista.map(x => `<tr><td ${tdPlano}><b>${x.subproducto}</b></td><td>${x.tipo}</td><td>${fmtT(x.t)}</td><td>${fmtP(p.mp ? x.t / p.mp : null)}</td><td>${fmtN(x.cajas)}</td></tr>`).join('')}
-            <tr style="font-weight:800;"><td ${tdPlano}>Total</td><td></td><td>${fmtT(tot)}</td><td>${fmtP(p.mp ? tot / p.mp : null)}</td><td>${fmtN(lista.reduce((a, x) => a + (x.cajas || 0), 0))}</td></tr>
+          <thead><tr><th ${tdPlano}>Salida</th><th>Tipo</th><th>t</th><th>% de la M/P</th><th>Cajas</th></tr></thead>
+          <tbody>${salidas.map(fila).join('')}
+            <tr style="font-weight:800;"><td ${tdPlano}>Total M/P procesada</td><td></td><td>${fmtT(tot)}</td><td>${tot ? '100,0%' : '--'}</td><td></td></tr>
+            ${repro.length ? `<tr><td colspan="5" ${tdPlano} style="position:static; font-weight:800; color:#b45309; padding-top:10px;">♻ Reproceso</td></tr>${repro.map(fila).join('')}` : ''}
           </tbody></table>`;
-      filaDesplegable(tr, 10, html, '.det-lbl', '▸ ver subproductos', '▾ ocultar subproductos');
+      filaDesplegable(tr, 10, html, '.det-lbl', '▸ ver detalle', '▾ ocultar detalle');
     }
 
     function renderizarDia() {
@@ -512,7 +527,19 @@
       document.getElementById('rd-dia-rec').textContent = `${fmtT(d.recepcion)} t`;
       document.getElementById('rd-dia-rec-sub').textContent = `${fmtN(d.tarjas)} tarjas | Compra ${fmtT(d.compra)} | Servicio ${fmtT(d.servicio)}` + (d.guarda ? ` | Guarda ${fmtT(d.guarda)}` : '') + (d.congelado ? ` | Cong. ${fmtT(d.congelado)}` : '');
       document.getElementById('rd-dia-rend').textContent = fmtP(d.rendPT);
-      document.getElementById('rd-dia-rend-sub').innerHTML = `<b style="color:var(--green);">${fmtP(rendSinSub(d.mpProcesada, d.pt, d.subproductos))} sin subprod.</b><br>${fmtT(d.mpProcesada)} t M/P → ${fmtT(d.pt)} t PT | ${fmtN(term.length)} procesos`;
+      document.getElementById('rd-dia-rend-sub').innerHTML = `<b style="color:var(--green);">${fmtP(rendSinSub(d.mpProcesada, d.pt, d.subproductos))} sin subprod.</b><br>${fmtT(d.mpProcesada)} t M/P → ${fmtT(d.pt)} t PT`;
+      const idsDia = new Set(pro.map(p => p.idproceso));
+      const reproDia = (rd.subproductosProceso || []).filter(x => x.tipo === 'Reproceso entrada' && idsDia.has(x.idproceso));
+      document.getElementById('rd-dia-proc').textContent = `${fmtN(term.length)} terminados`;
+      document.getElementById('rd-dia-proc-sub').textContent = semi.length ? `+ ${fmtN(semi.length)} semielaborados (${fmtT(semi.reduce((a, p) => a + (p.semielaborado || 0), 0))} t)` : 'Sin semielaborados';
+      const elR = document.getElementById('rd-dia-repro');
+      if (reproDia.length) {
+        elR.style.color = '#b45309';
+        elR.innerHTML = '♻ Reproceso: ' + reproDia.map(x => { const m = x.subproducto.match(/^Desde proceso (\d+) \((.*)\)$/); return m ? `${fmtT(x.t)} t (${m[2]}) del proceso ${m[1]} al ${x.idproceso}` : `${fmtT(x.t)} t al proceso ${x.idproceso}`; }).join('; ');
+      } else {
+        elR.style.color = 'var(--green)';
+        elR.textContent = '✓ Sin reproceso';
+      }
 
       document.getElementById('rd-tabla-recepcion').innerHTML = `
         <div class="table-title">Recepción del Día — ${dia}</div>
@@ -529,7 +556,7 @@
         <table>
           <thead><tr><th>Línea / Proceso</th><th>% PT</th><th>% PT sin subprod.</th><th>% Útil</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Producto</th><th>Cajas/h</th></tr></thead>
           <tbody>
-            ${term.length ? term.map(p => { const tieneSub = (rd.subproductosProceso || []).some(x => x.idproceso === p.idproceso); return `<tr ${tieneSub ? `onclick="toggleDetalleSubprodProceso(this, ${p.idproceso})" style="cursor:pointer;"` : ''}><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span>${tieneSub ? '<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver subproductos</span>' : ''}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '<span class="badge badge-yellow">Solo subprod.</span>' : badgeRend(p.rendPT)}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '--' : badgeRend(rendSinSub(p.mp, p.pt, (p.solido || 0) + (p.liquido || 0)))}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`; }).join('')
+            ${term.length ? term.map(p => { const det = (rd.subproductosProceso || []).filter(x => x.idproceso === p.idproceso); const tieneSub = det.length > 0; const rep = det.filter(x => /^Reproceso/.test(x.tipo)); const soloSub = (p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0; return `<tr ${tieneSub ? `onclick="toggleDetalleSubprodProceso(this, ${p.idproceso})" style="cursor:pointer;${rep.length ? ' box-shadow: inset 3px 0 0 #f59e0b;' : ''}"` : ''}><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span>${rep.length ? `<span class="sub-id" style="color:#b45309; font-weight:800;">♻ ${rep.some(x => x.tipo === 'Reproceso entrada') ? 'con reproceso' : 'envió a reproceso'}</span>` : ''}${tieneSub ? '<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver detalle</span>' : ''}</td><td>${soloSub ? `<span class="badge badge-yellow">Solo subprod.</span><span class="sub-id">Subprod.: ${fmtP(p.mp ? ((p.solido || 0) + (p.liquido || 0)) / p.mp : null)}</span>` : badgeRend(p.rendPT)}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '--' : badgeRend(rendSinSubProc(p))}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`; }).join('')
               : '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Sin procesos terminados este día</td></tr>'}
             ${semi.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span></td><td colspan="9" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
           </tbody>
@@ -620,7 +647,7 @@
           <div style="color:var(--green);"><div>${b}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT sin subprod.</div></div></div>`;
       const setKpiHtml = (titulo, htmlValor, sub, tA, vA, tB, vB) => { setKpi(titulo, '', sub, tA, vA, tB, vB); document.getElementById('rend-kpi-global').innerHTML = htmlValor; };
       // Filas con el mismo formato que Materia Prima: % PT, % PT sin subprod., M/P, PT, Subproducto, Desecho, Saldo
-      const filaBalance = (mp, pt, sub, des, saldo) => ({ mp, pt, sub, des, saldo, rend: mp > 0 ? pt / mp * 100 : null, rendSin: (mp - sub) > 0 ? pt / (mp - sub) * 100 : null });
+      const filaBalance = (mp, pt, sub, des, saldo) => ({ mp, pt, sub, des, saldo, rend: mp > 0 ? pt / mp * 100 : null, rendSin: (pt + des + saldo) > 0 ? Math.min(pt / (pt + des + saldo) * 100, 100) : ((mp - sub) > 0 ? Math.min(pt / (mp - sub) * 100, 100) : null) });
       const celdasBalance = f => `
                   <td><span class="badge ${f.rend!=null && f.rend>=80?'badge-green':'badge-yellow'}">${f.rend == null ? '--' : f.rend.toFixed(2) + '%'}</span></td>
                   <td>${f.rendSin == null ? (f.sub > 0 ? '<span class="badge badge-yellow">Todo subprod.</span>' : '--') : `<span class="badge ${f.rendSin>=80?'badge-green':'badge-yellow'}">${f.rendSin.toFixed(2)}%</span>`}</td>
@@ -703,11 +730,11 @@
           const sub = s5 ? num(s5.totalSubprodTon) : resto;
           const saldo = Math.max(resto - sub, 0);
           const base = mp - sub;
-          return { r, mp, pt, des, sub, saldo, rendSin: base > 0 ? pt / base * 100 : null };
+          return { r, mp, pt, des, sub, saldo, rendSin: (pt + des + saldo) > 0 ? Math.min(pt / (pt + des + saldo) * 100, 100) : (base > 0 ? Math.min(pt / base * 100, 100) : null) };
         });
         const pct = v => v == null ? '--' : v.toFixed(2) + '%';
         const des2 = filas.reduce((a, f) => a + f.des, 0), sal2 = filas.reduce((a, f) => a + f.saldo, 0), sub2 = filas.reduce((a, f) => a + f.sub, 0);
-        setKpiHtml('Rendimiento Global', dosPct(dataTemp.kpis.rendimientoGlobal, pctF(nF(dataTemp.kpis.terminadoTon) / (nF(dataTemp.kpis.entradaTon) - sub2) * 100)),
+        setKpiHtml('Rendimiento Global', dosPct(dataTemp.kpis.rendimientoGlobal, pctF(Math.min(nF(dataTemp.kpis.terminadoTon) / (nF(dataTemp.kpis.entradaTon) - sub2) * 100, 100))),
           `${textoEntrada}: ${dataTemp.kpis.entradaTon} t | ${textoPT}: ${dataTemp.kpis.terminadoTon} t`,
           'Subproducto', `${sub2.toFixed(2)} t`, 'Saldo M/P sin procesar', `${sal2.toFixed(2)} t`);
         html = `
@@ -751,7 +778,7 @@
         const conAux3 = listaM3.some(r => r.subprodTon != null);
         const f3 = listaM3.map(r => ({ r, f: filaBalance(nF(r.recepTon), nF(r.ptTon), nF(r.subprodTon), nF(r.desechoTon), nF(r.saldoTon)) }));
         const T3 = f3.reduce((a, x) => ({ mp: a.mp + x.f.mp, pt: a.pt + x.f.pt, sub: a.sub + x.f.sub }), { mp: 0, pt: 0, sub: 0 });
-        setKpiHtml('Rendimiento Productores', conAux3 ? dosPct(pctF(T3.pt / T3.mp * 100), pctF(T3.pt / (T3.mp - T3.sub) * 100)) : pctF(T3.pt / T3.mp * 100),
+        setKpiHtml('Rendimiento Productores', conAux3 ? dosPct(pctF(T3.pt / T3.mp * 100), pctF(Math.min(T3.pt / (T3.mp - T3.sub) * 100, 100))) : pctF(T3.pt / T3.mp * 100),
           `M/P: ${T3.mp.toFixed(2)} t | PT: ${T3.pt.toFixed(2)} t`,
           'Productores', String(listaM3.filter(r => !/^otros/i.test(r.productor.trim())).length) + (listaM3.some(r => /^otros/i.test(r.productor.trim())) ? ' + otros' : ''),
           'Lotes', String(Math.round(sumF(listaM3, 'lotes'))));
@@ -987,7 +1014,7 @@
       if (!p) return;
       const html = `<table ${estiloSub}>
           <thead><tr><th ${tdPlano}>Materia Prima</th><th>% PT</th><th>% PT sin subprod.</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Saldo (t)</th></tr></thead>
-          <tbody>${(p.detalle || []).map(d => { const mp = nD(d.mpTon), pt = nD(d.ptTon), sub = nD(d.subprodTon); return `<tr><td ${tdPlano}><b>${d.especie}</b></td><td>${badgeD(mp > 0 ? pt / mp * 100 : null, 80)}</td><td>${(mp - sub) > 0 ? badgeD(pt / (mp - sub) * 100, 80) : (sub > 0 ? '<span class="badge badge-yellow">Todo subprod.</span>' : '--')}</td><td>${mp.toFixed(2)}</td><td>${pt.toFixed(2)}</td><td>${sub.toFixed(2)}</td><td>${nD(d.desechoTon).toFixed(2)}</td><td>${nD(d.saldoTon).toFixed(2)}</td></tr>`; }).join('')}</tbody>
+          <tbody>${(p.detalle || []).map(d => { const mp = nD(d.mpTon), pt = nD(d.ptTon), sub = nD(d.subprodTon); return `<tr><td ${tdPlano}><b>${d.especie}</b></td><td>${badgeD(mp > 0 ? pt / mp * 100 : null, 80)}</td><td>${(mp - sub) > 0 ? badgeD(Math.min(pt / (pt + nD(d.desechoTon) + nD(d.saldoTon) || (mp - sub)) * 100, 100), 80) : (sub > 0 ? '<span class="badge badge-yellow">Todo subprod.</span>' : '--')}</td><td>${mp.toFixed(2)}</td><td>${pt.toFixed(2)}</td><td>${sub.toFixed(2)}</td><td>${nD(d.desechoTon).toFixed(2)}</td><td>${nD(d.saldoTon).toFixed(2)}</td></tr>`; }).join('')}</tbody>
         </table>`;
       filaDesplegable(tr, 9, html, '.det-lbl', '▸ ver por materia prima', '▾ ocultar detalle');
     }
