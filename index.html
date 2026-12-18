@@ -769,8 +769,6 @@
               <tr>
                 <th>Especie / MP</th>
                 <th>Total (t)</th>
-                <th>Part. %</th>
-                <th>Tarjas</th>
                 <th>Proceso (t)</th>
                 <th>Servicio (t)</th>
                 <th>Guarda 0°C (t)</th>
@@ -782,8 +780,6 @@
                 <tr>
                   <td><strong>${r.especie}</strong></td>
                   <td><strong style="color:var(--primary);">${r.toneladas} t</strong></td>
-                  <td>${r.participacion}</td>
-                  <td>${r.tarjas}</td>
                   <td>${r.procesoTon || '0.00'}</td>
                   <td>${r.servicioTon == null ? '—' : r.servicioTon}</td>
                   <td>${r.guardaTon || '0.00'}</td>
