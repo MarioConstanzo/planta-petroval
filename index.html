@@ -77,6 +77,8 @@
     th:first-child, td:first-child { position: sticky; left: 0; z-index: 2; background: inherit; white-space: normal; min-width: 92px; max-width: 150px; box-shadow: 2px 0 4px rgba(0,0,0,0.06); }
     th:first-child { background: #f8fafc; z-index: 3; }
     td[colspan]:first-child { max-width: none; white-space: nowrap; }
+    .tabla-sub th, .tabla-sub td { padding: 6px 5px; white-space: normal; }
+    .tabla-sub td:first-child, .tabla-sub th:first-child { position: static; box-shadow: none; min-width: 0; max-width: none; }
     .sub-id { display: block; font-size: 0.65rem; color: var(--text-muted); font-weight: 600; }
     .badge { display: inline-block; padding: 3px 6px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
     .badge-green { background: #e2f5e1; color: var(--green); }
@@ -423,12 +425,12 @@
       if (sig && sig.classList.contains('fila-detalle')) { sig.remove(); if (lbl) lbl.textContent = txtAbrir; return; }
       const det = document.createElement('tr');
       det.className = 'fila-detalle';
-      det.innerHTML = `<td colspan="${colspan}" style="background:#eef2ff; padding:6px 10px 10px; max-width:none; white-space:nowrap;">${htmlInterno}</td>`;
+      det.innerHTML = `<td colspan="${colspan}" style="background:#eef2ff; padding:6px 6px 10px; max-width:none; white-space:normal; position:static; box-shadow:none;">${htmlInterno}</td>`;
       tr.after(det);
       if (lbl) lbl.textContent = txtCerrar;
     }
-    const estiloSub = 'style="background:white; border-radius:8px; font-size:0.74rem; min-width:0; width:auto;"';
-    const tdPlano = 'style="position:static; box-shadow:none; max-width:none; white-space:nowrap;"';
+    const estiloSub = 'class="tabla-sub" style="background:white; border-radius:8px; font-size:0.72rem; min-width:0; width:100%; white-space:normal;"';
+    const tdPlano = 'style="position:static; box-shadow:none; max-width:none; min-width:0; white-space:normal;"';
 
     function toggleDetalleRecepcion(tr) {
       const rd = datosGlobales.reporteDiario;
