@@ -219,7 +219,7 @@
 
     <div class="table-container" id="rd-tabla-recepcion"></div>
     <div class="table-container" id="rd-tabla-procesos"></div>
-    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"% PT" = PT / M/P procesada. "% PT sin subprod." = PT / (M/P − subproducto). "Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); ver % Útil. Toca una fila para marcarla.</div>
+    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"% PT" = PT / M/P procesada. "% PT sin subprod." = PT / (M/P − subproducto). "Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); ver % Útil. Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver sus subproductos.</div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:6px 4px 10px;" id="rd-nota"></div>
   </div>
 
@@ -416,6 +416,46 @@
       renderizarDia();
     }
 
+    // Fila desplegable bajo la fila tocada (Reporte diario)
+    function filaDesplegable(tr, colspan, htmlInterno, lblSel, txtAbrir, txtCerrar) {
+      const sig = tr.nextElementSibling;
+      const lbl = tr.querySelector(lblSel);
+      if (sig && sig.classList.contains('fila-detalle')) { sig.remove(); if (lbl) lbl.textContent = txtAbrir; return; }
+      const det = document.createElement('tr');
+      det.className = 'fila-detalle';
+      det.innerHTML = `<td colspan="${colspan}" style="background:#eef2ff; padding:6px 10px 10px; max-width:none; white-space:nowrap;">${htmlInterno}</td>`;
+      tr.after(det);
+      if (lbl) lbl.textContent = txtCerrar;
+    }
+    const estiloSub = 'style="background:white; border-radius:8px; font-size:0.74rem; min-width:0; width:auto;"';
+    const tdPlano = 'style="position:static; box-shadow:none; max-width:none; white-space:nowrap;"';
+
+    function toggleDetalleRecepcion(tr) {
+      const rd = datosGlobales.reporteDiario;
+      const { dia, especie, tipo } = tr.dataset;
+      const lista = (rd.recepcionProductor || []).filter(x => x.dia === dia && x.especie === especie && x.tipo === tipo);
+      const tot = lista.reduce((a, x) => a + (x.kg || 0), 0);
+      const html = lista.length ? `<table ${estiloSub}>
+          <thead><tr><th ${tdPlano}>Productor</th><th>Neto (kg)</th><th>%</th><th>Tarjas</th><th>Envases</th><th>Tipo envase</th></tr></thead>
+          <tbody>${lista.map(x => `<tr><td ${tdPlano}><b>${x.productor}</b></td><td>${fmtN(x.kg)}</td><td>${fmtP(tot ? x.kg / tot : null)}</td><td>${fmtN(x.tarjas)}</td><td>${fmtN(x.envases)}</td><td style="font-size:0.68rem;">${x.envase}</td></tr>`).join('')}
+            <tr style="font-weight:800;"><td ${tdPlano}>Total</td><td>${fmtN(tot)}</td><td>100,0%</td><td>${fmtN(lista.reduce((a, x) => a + (x.tarjas || 0), 0))}</td><td>${fmtN(lista.reduce((a, x) => a + (x.envases || 0), 0))}</td><td></td></tr>
+          </tbody></table>` : '<span style="color:var(--text-muted); font-size:0.75rem;">Sin detalle por productor.</span>';
+      filaDesplegable(tr, 3, html, '.sub-id', '▸ ver productores', '▾ ocultar productores');
+    }
+
+    function toggleDetalleSubprodProceso(tr, id) {
+      const rd = datosGlobales.reporteDiario;
+      const p = (rd.procesos || []).find(x => x.idproceso === id) || {};
+      const lista = (rd.subproductosProceso || []).filter(x => x.idproceso === id);
+      const tot = lista.reduce((a, x) => a + (x.t || 0), 0);
+      const html = `<table ${estiloSub}>
+          <thead><tr><th ${tdPlano}>Subproducto</th><th>Tipo</th><th>t</th><th>% de la M/P</th><th>% del subprod.</th><th>Cajas</th></tr></thead>
+          <tbody>${lista.map(x => `<tr><td ${tdPlano}><b>${x.subproducto}</b></td><td>${x.tipo}</td><td>${fmtT(x.t)}</td><td>${fmtP(p.mp ? x.t / p.mp : null)}</td><td>${fmtP(tot ? x.t / tot : null)}</td><td>${fmtN(x.cajas)}</td></tr>`).join('')}
+            <tr style="font-weight:800;"><td ${tdPlano}>Total</td><td></td><td>${fmtT(tot)}</td><td>${fmtP(p.mp ? tot / p.mp : null)}</td><td>100,0%</td><td>${fmtN(lista.reduce((a, x) => a + (x.cajas || 0), 0))}</td></tr>
+          </tbody></table>`;
+      filaDesplegable(tr, 10, html, '.det-lbl', '▸ ver subproductos', '▾ ocultar subproductos');
+    }
+
     function renderizarDia() {
       const rd = datosGlobales && datosGlobales.reporteDiario;
       if (!rd) return;
@@ -434,10 +474,10 @@
       document.getElementById('rd-tabla-recepcion').innerHTML = `
         <div class="table-title">Recepción del Día — ${dia}</div>
         <table>
-          <thead><tr><th>Especie</th><th>Neto (kg)</th><th>Tipo</th><th>Productores</th><th>Tarjas</th><th>Envases</th><th>Tipo envase</th></tr></thead>
+          <thead><tr><th>Especie</th><th>Neto (kg)</th><th>Tipo</th></tr></thead>
           <tbody>
-            ${rec.length ? rec.map(r => `<tr><td><b>${r.especie}</b></td><td><b>${fmtN(r.kg)}</b></td><td>${r.tipo}</td><td style="font-size:0.7rem;">${r.productores}</td><td>${fmtN(r.tarjas)}</td><td>${fmtN(r.envases)}</td><td style="font-size:0.7rem;">${r.envase}</td></tr>`).join('')
-              : '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Sin recepciones este día</td></tr>'}
+            ${rec.length ? rec.map(r => `<tr onclick="toggleDetalleRecepcion(this)" data-dia="${r.dia}" data-especie="${r.especie}" data-tipo="${r.tipo}" style="cursor:pointer;"><td><b>${r.especie}</b><span class="sub-id" style="color:var(--primary);">▸ ver productores</span></td><td><b>${fmtN(r.kg)}</b></td><td>${r.tipo}</td></tr>`).join('')
+              : '<tr><td colspan="3" style="text-align:center; color:var(--text-muted);">Sin recepciones este día</td></tr>'}
           </tbody>
         </table>`;
 
@@ -446,7 +486,7 @@
         <table>
           <thead><tr><th>Línea / Proceso</th><th>% PT</th><th>% PT sin subprod.</th><th>% Útil</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Producto</th><th>Cajas/h</th></tr></thead>
           <tbody>
-            ${term.length ? term.map(p => `<tr><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span></td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '<span class="badge badge-yellow">Solo subprod.</span>' : badgeRend(p.rendPT)}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '--' : badgeRend(rendSinSub(p.mp, p.pt, (p.solido || 0) + (p.liquido || 0)))}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`).join('')
+            ${term.length ? term.map(p => { const tieneSub = (rd.subproductosProceso || []).some(x => x.idproceso === p.idproceso); return `<tr ${tieneSub ? `onclick="toggleDetalleSubprodProceso(this, ${p.idproceso})" style="cursor:pointer;"` : ''}><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span>${tieneSub ? '<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver subproductos</span>' : ''}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '<span class="badge badge-yellow">Solo subprod.</span>' : badgeRend(p.rendPT)}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '--' : badgeRend(rendSinSub(p.mp, p.pt, (p.solido || 0) + (p.liquido || 0)))}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`; }).join('')
               : '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Sin procesos terminados este día</td></tr>'}
             ${semi.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span></td><td colspan="9" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
           </tbody>
