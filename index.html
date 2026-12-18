@@ -697,9 +697,9 @@
               </tr>
             </thead>
             <tbody>
-              ${listaM5.map(r => `
-                <tr>
-                  <td><strong>${r.especie}</strong>${r.detalleSubprod ? `<br><small style="color:var(--text-muted); font-size:0.66rem; line-height:1.3; display:block;">${r.detalleSubprod.split(' | ').join('<br>')}</small>` : ''}</td>
+              ${listaM5.map((r, i) => `
+                <tr ${r.detalleSubprod ? `onclick="toggleDetalleSubprod(this, ${i})" style="cursor:pointer;"` : ''}>
+                  <td><strong>${r.especie}</strong>${r.detalleSubprod ? `<span class="sub-id" style="color:var(--primary);">▸ ver subproductos</span>` : ''}</td>
                   <td><span class="badge badge-green">${r.rendUtil}</span></td>
                   <td>${r.tasaSubprod || '--'}</td>
                   <td>${r.solidoTon || '0.00'}</td>
@@ -790,6 +790,38 @@
       document.querySelectorAll('#tab-recepcion .subnav-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       renderizarRecepciones();
+    }
+
+    // Detalle de subproductos de una especie (se abre bajo la fila tocada)
+    function toggleDetalleSubprod(tr, i) {
+      const sig = tr.nextElementSibling;
+      if (sig && sig.classList.contains('fila-detalle')) {
+        sig.remove();
+        tr.querySelector('.sub-id').textContent = '▸ ver subproductos';
+        return;
+      }
+      const temp = document.getElementById('select-rend-temp').value;
+      const lista = datosGlobales.rendimiento[temp].matriz5.filter(r => r.especie && !r.especie.toLowerCase().includes('especie') && !r.especie.toLowerCase().includes('matriz'));
+      const r = lista[i];
+      if (!r || !r.detalleSubprod) return;
+      const mp = parseFloat(r.entradaTon) || 0;
+      const items = r.detalleSubprod.split(' | ').map(x => {
+        const k = x.lastIndexOf(':');
+        return { nombre: x.slice(0, k).trim(), t: parseFloat(x.slice(k + 1)) || 0 };
+      });
+      const totSub = items.reduce((a, x) => a + x.t, 0);
+      const p = v => isFinite(v) ? v.toFixed(2) + '%' : '--';
+      const det = document.createElement('tr');
+      det.className = 'fila-detalle';
+      det.innerHTML = `<td colspan="6" style="background:#eef2ff; padding:6px 10px 10px;">
+        <table style="background:white; border-radius:8px; font-size:0.74rem; min-width:0; width:auto;">
+          <thead><tr><th style="position:static; box-shadow:none;">Subproducto</th><th>t</th><th>% de la M/P</th><th>% del subprod.</th></tr></thead>
+          <tbody>${items.map(x => `<tr><td style="position:static; box-shadow:none; max-width:none;"><b>${x.nombre}</b></td><td>${x.t.toFixed(2)}</td><td>${p(x.t / mp * 100)}</td><td>${p(x.t / totSub * 100)}</td></tr>`).join('')}
+            <tr style="font-weight:800;"><td style="position:static; box-shadow:none;">Total</td><td>${totSub.toFixed(2)}</td><td>${p(totSub / mp * 100)}</td><td>100.00%</td></tr>
+          </tbody>
+        </table></td>`;
+      tr.after(det);
+      tr.querySelector('.sub-id').textContent = '▾ ocultar subproductos';
     }
 
     function renderizarRecepciones() {
