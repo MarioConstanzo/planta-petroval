@@ -648,7 +648,8 @@
       // --- MATRIZ 4: EVOLUCIÓN MENSUAL ---
       } else if (matrizRendActiva === 'm4') {
         const listaM4 = dataTemp.matriz4.filter(r => r.mes && !r.mes.toLowerCase().includes('mes') && !r.mes.toLowerCase().includes('matriz'));
-        const ult4 = listaM4[listaM4.length - 1] || {};
+        const conDatos4 = listaM4.filter(r => nF(r.entradaTon) > 0);
+        const ult4 = conDatos4[conDatos4.length - 1] || {};
         setKpi(`Rendimiento PT ${ult4.mes || 'último mes'}`, ult4.rendPT || '--', `M/P: ${ult4.entradaTon || '--'} t | PT: ${ult4.ptTon || '--'} t`,
           `Merma ${ult4.mes || ''}`, ult4.merma || '--', `Reproceso ${ult4.mes || ''}`, ult4.reproceso || '--');
         html = `
