@@ -577,7 +577,7 @@
                 <tr>
                   <td><strong>${f.r.especie}</strong></td>
                   <td><span class="badge ${parseFloat(f.r.rendPT)>=80?'badge-green':'badge-yellow'}">${f.r.rendPT}</span></td>
-                  <td><span class="badge ${f.rendSin!=null && f.rendSin>=80?'badge-green':'badge-yellow'}">${pct(f.rendSin)}</span></td>
+                  <td>${f.rendSin == null ? '<span class="badge badge-yellow">Todo subprod.</span>' : `<span class="badge ${f.rendSin>=80?'badge-green':'badge-yellow'}">${pct(f.rendSin)}</span>`}</td>
                   <td>${f.r.entradaTon}</td>
                   <td>${f.r.ptTon}</td>
                   <td>${f.sub.toFixed(2)}</td>
