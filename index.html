@@ -768,26 +768,26 @@
             <thead>
               <tr>
                 <th>Especie / MP</th>
+                <th>Total (t)</th>
+                <th>Part. %</th>
                 <th>Tarjas</th>
                 <th>Proceso (t)</th>
                 <th>Servicio (t)</th>
                 <th>Guarda 0°C (t)</th>
                 <th>Congelado -20°C (t)</th>
-                <th>Total (t)</th>
-                <th>Part. %</th>
               </tr>
             </thead>
             <tbody>
               ${lista.map(r => `
                 <tr>
                   <td><strong>${r.especie}</strong></td>
+                  <td><strong style="color:var(--primary);">${r.toneladas} t</strong></td>
+                  <td>${r.participacion}</td>
                   <td>${r.tarjas}</td>
                   <td>${r.procesoTon || '0.00'}</td>
                   <td>${r.servicioTon == null ? '—' : r.servicioTon}</td>
                   <td>${r.guardaTon || '0.00'}</td>
                   <td>${r.congeladoTon == null ? '—' : r.congeladoTon}</td>
-                  <td><strong style="color:var(--primary);">${r.toneladas} t</strong></td>
-                  <td>${r.participacion}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -803,22 +803,22 @@
             <thead>
               <tr>
                 <th>Productor / Materia Prima</th>
+                <th>Total (t)</th>
                 <th>Proceso (t)</th>
                 <th>Servicio (t)</th>
                 <th>Guarda 0°C (t)</th>
                 <th>Congelado -20°C (t)</th>
-                <th>Total (t)</th>
               </tr>
             </thead>
             <tbody>
               ${lista.map(r => `
                 <tr>
                   <td><strong>${r.productor}</strong><br><small style="color:var(--text-muted)">${r.materiaPrima}</small></td>
+                  <td><strong style="color:var(--primary); font-size:0.9rem;">${r.toneladas} t</strong></td>
                   <td>${r.procesoTon || '0.00'}</td>
                   <td>${r.servicioTon == null ? '—' : r.servicioTon}</td>
                   <td>${r.guardaTon || '0.00'}</td>
                   <td>${r.congeladoTon == null ? '—' : r.congeladoTon}</td>
-                  <td><strong style="color:var(--primary); font-size:0.9rem;">${r.toneladas} t</strong></td>
                 </tr>
               `).join('')}
             </tbody>
