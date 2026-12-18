@@ -87,6 +87,40 @@
 
     .search-box { width: 100%; padding: 10px 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.85rem; margin-bottom: 10px; outline: none; }
     .alerta-error { background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 10px; margin-bottom: 12px; font-size: 0.8rem; display: none; }
+
+    /* ==================== VISTA PC (pantallas anchas) ==================== */
+    @media (min-width: 1024px) {
+      body { padding-bottom: 40px; }
+      header { flex-direction: row; justify-content: space-between; padding: 10px 32px; }
+      .logo-container { max-width: 170px; margin-bottom: 0; }
+      header .subtitle { font-size: 0.9rem; }
+      .status-bar { padding: 8px 32px; }
+      .tabs { justify-content: center; gap: 8px; }
+      .tab-btn { flex: 0 0 auto; padding: 14px 34px; font-size: 0.92rem; }
+      .content-section, #box-error { max-width: 1320px; margin-left: auto; margin-right: auto; }
+      .content-section { padding: 22px 32px; }
+      .season-selector-container { max-width: 420px; }
+      .kpi-card-centered .kpi-value { font-size: 2.2rem; }
+      .kpi-fila { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: stretch; margin-bottom: 16px; }
+      .kpi-fila .kpi-card-centered, .kpi-fila .kpi-grid-duo { margin-bottom: 0; }
+      .kpi-fila .kpi-card-small { display: flex; flex-direction: column; justify-content: center; }
+      .subnav-tabs { flex-wrap: wrap; overflow: visible; }
+      .subnav-btn { font-size: 0.82rem; padding: 9px 16px; }
+      .search-box { max-width: 520px; }
+      table { font-size: 0.86rem; }
+      th, td { padding: 11px 14px; }
+      th:first-child, td:first-child { max-width: 300px; min-width: 160px; }
+      .table-title { font-size: 0.9rem; }
+      tbody tr:hover { background: #eef4ff; }
+      .rd-top { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+      .rd-top .table-container { margin-top: 0; }
+      .rd-dia-grid { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+      .rd-dia-grid .kpi-grid-duo { grid-template-columns: 1fr; margin-bottom: 0; }
+      .rd-dia-grid .table-container { margin-top: 0; }
+      .btn-sync-float { bottom: 28px; right: 28px; }
+      .fila-detalle > td > div { width: auto !important; max-width: 980px !important; }
+      .tabla-sub th, .tabla-sub td { padding: 8px 12px; }
+    }
   </style>
 </head>
 <body>
@@ -113,15 +147,16 @@
   </div>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="cambiarPestañaPrincipal('rendimiento')"><i class="fa-solid fa-chart-line"></i> Rendimiento</button>
+    <button class="tab-btn active" onclick="cambiarPestañaPrincipal('diario')"><i class="fa-solid fa-calendar-day"></i> Reporte Diario</button>
     <button class="tab-btn" onclick="cambiarPestañaPrincipal('recepcion')"><i class="fa-solid fa-truck-ramp-box"></i> Recepciones</button>
+    <button class="tab-btn" onclick="cambiarPestañaPrincipal('rendimiento')"><i class="fa-solid fa-chart-line"></i> Rendimiento</button>
     <button class="tab-btn" onclick="cambiarPestañaPrincipal('bandejas')"><i class="fa-solid fa-boxes-stacked"></i> Bandejas</button>
-    <button class="tab-btn" onclick="cambiarPestañaPrincipal('diario')"><i class="fa-solid fa-calendar-day"></i> Diario</button>
   </div>
 
   <!-- ==================== PESTAÑA 1: RENDIMIENTO ==================== -->
-  <div id="tab-rendimiento" class="content-section active">
-    <div id="box-error" class="alerta-error"></div>
+  <div id="box-error" class="alerta-error" style="margin:10px 12px 0;"></div>
+
+  <div id="tab-rendimiento" class="content-section">
 
     <div class="season-selector-container">
       <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Temporada:</label>
@@ -132,6 +167,7 @@
       </select>
     </div>
 
+    <div class="kpi-fila">
     <div class="kpi-card-centered">
       <div class="kpi-title" id="rend-kpi-titulo-global">Rendimiento Global PT</div>
       <div class="kpi-value" id="rend-kpi-global">--%</div>
@@ -147,6 +183,7 @@
         <div class="kpi-title" id="rend-kpi-titulo-reproceso">Tasa Reproceso</div>
         <div class="kpi-value" style="color:var(--orange); font-size:1.2rem; font-weight:800;" id="rend-kpi-reproceso">--%</div>
       </div>
+    </div>
     </div>
 
     <!-- Sub-pestañas: Materia Prima, Etapas, Productor, Subproductos, Empaque, WIP y Evolución Mensual al final -->
@@ -192,7 +229,8 @@
   </div>
 
   <!-- ==================== PESTAÑA 4: REPORTE DIARIO ==================== -->
-  <div id="tab-diario" class="content-section">
+  <div id="tab-diario" class="content-section active">
+    <div class="rd-top">
     <div class="kpi-card-centered">
       <div class="kpi-title" id="rd-sem-titulo">Rendimiento PT de la Semana</div>
       <div class="kpi-value" id="rd-sem-rend">--%</div>
@@ -200,12 +238,14 @@
       <div class="kpi-sub" id="rd-sem-rec" style="font-size:0.75rem; color:var(--text-muted);">Recepción semana: -- t</div>
     </div>
     <div class="table-container" id="rd-tabla-semana"></div>
+    </div>
 
     <div class="season-selector-container" style="margin-top:14px;">
       <label style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Día:</label>
       <select id="select-rd-dia" class="season-selector" onchange="renderizarDia()"></select>
     </div>
 
+    <div class="rd-dia-grid">
     <div class="kpi-grid-duo">
       <div class="kpi-card-small" style="border-left-color:var(--green);">
         <div class="kpi-title">Recepcionado</div>
@@ -220,6 +260,7 @@
     </div>
 
     <div class="table-container" id="rd-tabla-recepcion"></div>
+    </div>
     <div class="table-container" id="rd-tabla-procesos"></div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"% PT" = PT / M/P procesada. "% PT sin subprod." = PT / (M/P − subproducto). "Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); ver % Útil. Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver sus subproductos.</div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:6px 4px 10px;" id="rd-nota"></div>
@@ -438,9 +479,9 @@
       const lista = (rd.recepcionProductor || []).filter(x => x.dia === dia && x.especie === especie && x.tipo === tipo);
       const tot = lista.reduce((a, x) => a + (x.kg || 0), 0);
       const html = lista.length ? `<table ${estiloSub}>
-          <thead><tr><th ${tdPlano}>Productor</th><th>Neto (kg)</th><th>%</th><th>Tarjas</th><th>Envases</th><th>Tipo envase</th></tr></thead>
-          <tbody>${lista.map(x => `<tr><td ${tdPlano}><b>${x.productor}</b></td><td>${fmtN(x.kg)}</td><td>${fmtP(tot ? x.kg / tot : null)}</td><td>${fmtN(x.tarjas)}</td><td>${fmtN(x.envases)}</td><td style="font-size:0.68rem;">${x.envase}</td></tr>`).join('')}
-            <tr style="font-weight:800;"><td ${tdPlano}>Total</td><td>${fmtN(tot)}</td><td>100,0%</td><td>${fmtN(lista.reduce((a, x) => a + (x.tarjas || 0), 0))}</td><td>${fmtN(lista.reduce((a, x) => a + (x.envases || 0), 0))}</td><td></td></tr>
+          <thead><tr><th ${tdPlano}>Productor</th><th>Neto (kg)</th><th>Tarjas</th><th>Envases</th><th>Tipo envase</th></tr></thead>
+          <tbody>${lista.map(x => `<tr><td ${tdPlano}><b>${x.productor}</b></td><td>${fmtN(x.kg)}</td><td>${fmtN(x.tarjas)}</td><td>${fmtN(x.envases)}</td><td style="font-size:0.68rem;">${x.envase}</td></tr>`).join('')}
+            <tr style="font-weight:800;"><td ${tdPlano}>Total</td><td>${fmtN(tot)}</td><td>${fmtN(lista.reduce((a, x) => a + (x.tarjas || 0), 0))}</td><td>${fmtN(lista.reduce((a, x) => a + (x.envases || 0), 0))}</td><td></td></tr>
           </tbody></table>` : '<span style="color:var(--text-muted); font-size:0.75rem;">Sin detalle por productor.</span>';
       filaDesplegable(tr, 3, html, '.sub-id', '▸ ver productores', '▾ ocultar productores');
     }
@@ -451,9 +492,9 @@
       const lista = (rd.subproductosProceso || []).filter(x => x.idproceso === id);
       const tot = lista.reduce((a, x) => a + (x.t || 0), 0);
       const html = `<table ${estiloSub}>
-          <thead><tr><th ${tdPlano}>Subproducto</th><th>Tipo</th><th>t</th><th>% de la M/P</th><th>% del subprod.</th><th>Cajas</th></tr></thead>
-          <tbody>${lista.map(x => `<tr><td ${tdPlano}><b>${x.subproducto}</b></td><td>${x.tipo}</td><td>${fmtT(x.t)}</td><td>${fmtP(p.mp ? x.t / p.mp : null)}</td><td>${fmtP(tot ? x.t / tot : null)}</td><td>${fmtN(x.cajas)}</td></tr>`).join('')}
-            <tr style="font-weight:800;"><td ${tdPlano}>Total</td><td></td><td>${fmtT(tot)}</td><td>${fmtP(p.mp ? tot / p.mp : null)}</td><td>100,0%</td><td>${fmtN(lista.reduce((a, x) => a + (x.cajas || 0), 0))}</td></tr>
+          <thead><tr><th ${tdPlano}>Subproducto</th><th>Tipo</th><th>t</th><th>% de la M/P</th><th>Cajas</th></tr></thead>
+          <tbody>${lista.map(x => `<tr><td ${tdPlano}><b>${x.subproducto}</b></td><td>${x.tipo}</td><td>${fmtT(x.t)}</td><td>${fmtP(p.mp ? x.t / p.mp : null)}</td><td>${fmtN(x.cajas)}</td></tr>`).join('')}
+            <tr style="font-weight:800;"><td ${tdPlano}>Total</td><td></td><td>${fmtT(tot)}</td><td>${fmtP(p.mp ? tot / p.mp : null)}</td><td>${fmtN(lista.reduce((a, x) => a + (x.cajas || 0), 0))}</td></tr>
           </tbody></table>`;
       filaDesplegable(tr, 10, html, '.det-lbl', '▸ ver subproductos', '▾ ocultar subproductos');
     }
@@ -605,6 +646,29 @@
         setKpi('Rendimiento de Etapas (ponderado)', pctF(sal1 / (sal1 + mer1) * 100), `Salida conforme: ${sal1.toFixed(2)} t | Merma: ${mer1.toFixed(2)} t`,
           'Etapa con más merma', (listaM1.slice().sort((a, b) => nF(b.mermaTon) - nF(a.mermaTon))[0] || {}).etapa || '--',
           'Tasa Reproceso', dataTemp.kpis.tasaReproceso);
+        const detEt = dataTemp.etapasDetalle || [];
+        if (detEt.length) {
+          const grupos = {};
+          detEt.forEach(d => { const g = grupos[d.etapa] = grupos[d.etapa] || { etapa: d.etapa, sal: 0, mer: 0, n: 0 }; g.sal += nF(d.salidaTon); g.mer += nF(d.mermaTon); g.n++; });
+          const lg = Object.values(grupos);
+          const sT = lg.reduce((a, g) => a + g.sal, 0), mT = lg.reduce((a, g) => a + g.mer, 0);
+          setKpi('Rendimiento de Etapas (ponderado)', pctF(sT / (sT + mT) * 100), `Salida conforme: ${sT.toFixed(2)} t | Merma: ${mT.toFixed(2)} t`,
+            'Etapa con más merma', (lg.slice().sort((a, b) => b.mer - a.mer)[0] || {}).etapa || '--', 'Tasa Reproceso', dataTemp.kpis.tasaReproceso);
+          html = `
+          <div class="table-title">Rendimiento por Etapa de Proceso (${temp})</div>
+          <table>
+            <thead><tr><th>Etapa</th><th>% Rend</th><th>Salida Conforme (t)</th><th>Merma (t)</th></tr></thead>
+            <tbody>
+              ${lg.map(g => { const r = g.sal / (g.sal + g.mer) * 100; return `
+                <tr onclick="toggleDetalleEtapa(this)" data-etapa="${g.etapa}" style="cursor:pointer;">
+                  <td><strong>${g.etapa}</strong><span class="sub-id det-lbl" style="color:var(--primary);">▸ ver por especie (${g.n})</span></td>
+                  <td><span class="badge ${r>=95?'badge-green':'badge-yellow'}">${pctF(r)}</span></td>
+                  <td>${g.sal.toFixed(2)}</td>
+                  <td>${g.mer.toFixed(2)}</td>
+                </tr>`; }).join('')}
+            </tbody>
+          </table>`;
+        } else
         html = `
           <div class="table-title">Rendimiento por Etapa de Proceso (${temp})</div>
           <table>
@@ -697,8 +761,8 @@
             <thead><tr><th>Productor / Materia Prima</th>${cabBalance}<th>Lotes</th></tr></thead>
             <tbody>
               ${f3.map(x => `
-                <tr>
-                  <td><strong>${x.r.productor}</strong><br><small style="color:var(--text-muted)">${x.r.materiaPrima}</small></td>${celdasBalance(x.f)}
+                <tr ${(x.r.detalle || []).length ? `onclick="toggleDetalleProductorRend(this)" data-productor="${x.r.productor.replace(/"/g, '&quot;')}" style="cursor:pointer;"` : ''}>
+                  <td><strong>${x.r.productor}</strong><br><small style="color:var(--text-muted)">${x.r.materiaPrima}</small>${(x.r.detalle || []).length ? '<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver por materia prima</span>' : ''}</td>${celdasBalance(x.f)}
                   <td>${x.r.lotes || '--'}</td>
                 </tr>`).join('')}
             </tbody>
@@ -806,8 +870,8 @@
             <thead><tr><th>Canal / Formato</th><th>% Rend</th><th>Prog (t)</th><th>PT (t)</th><th>Vel. Proceso</th></tr></thead>
             <tbody>
               ${(emp.tabla || []).map(r => `
-                <tr>
-                  <td><strong>${r.formato}</strong><br><small style="color:var(--text-muted)">${r.canal} (ID ${r.id})</small></td>
+                <tr ${(r.detalle || []).length ? `onclick="toggleDetalleEmpaque(this)" data-formato="${r.formato.replace(/"/g, '&quot;')}" style="cursor:pointer;"` : ''}>
+                  <td><strong>${r.formato}</strong><br><small style="color:var(--text-muted)">${r.canal}${r.id ? ` (ID ${r.id})` : ''}</small>${(r.detalle || []).length ? '<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver por especie</span>' : ''}</td>
                   <td><span class="badge badge-green">${r.rendimiento}</span></td>
                   <td>${r.programadoTon}</td>
                   <td>${r.empacadoTon}</td>
@@ -893,13 +957,49 @@
       det.className = 'fila-detalle';
       det.innerHTML = `<td colspan="6" style="background:#eef2ff; padding:6px 10px 10px;">
         <table style="background:white; border-radius:8px; font-size:0.74rem; min-width:0; width:auto;">
-          <thead><tr><th style="position:static; box-shadow:none;">Subproducto</th><th>t</th><th>% de la M/P</th><th>% del subprod.</th></tr></thead>
-          <tbody>${items.map(x => `<tr><td style="position:static; box-shadow:none; max-width:none;"><b>${x.nombre}</b></td><td>${x.t.toFixed(2)}</td><td>${p(x.t / mp * 100)}</td><td>${p(x.t / totSub * 100)}</td></tr>`).join('')}
-            <tr style="font-weight:800;"><td style="position:static; box-shadow:none;">Total</td><td>${totSub.toFixed(2)}</td><td>${p(totSub / mp * 100)}</td><td>100.00%</td></tr>
+          <thead><tr><th style="position:static; box-shadow:none;">Subproducto</th><th>t</th><th>% de la M/P</th></tr></thead>
+          <tbody>${items.map(x => `<tr><td style="position:static; box-shadow:none; max-width:none;"><b>${x.nombre}</b></td><td>${x.t.toFixed(2)}</td><td>${p(x.t / mp * 100)}</td></tr>`).join('')}
+            <tr style="font-weight:800;"><td style="position:static; box-shadow:none;">Total</td><td>${totSub.toFixed(2)}</td><td>${p(totSub / mp * 100)}</td></tr>
           </tbody>
         </table></td>`;
       tr.after(det);
       tr.querySelector('.sub-id').textContent = '▾ ocultar subproductos';
+    }
+
+    // ---- Rendimiento: detalles desplegables ----
+    const nD = v => { const n = parseFloat(String(v == null ? '0' : v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+    const pctD = v => (v == null || !isFinite(v)) ? '--' : v.toFixed(2) + '%';
+    const badgeD = (v, lim) => v == null || !isFinite(v) ? '--' : `<span class="badge ${v >= lim ? 'badge-green' : 'badge-yellow'}">${pctD(v)}</span>`;
+
+    function toggleDetalleEtapa(tr) {
+      const temp = document.getElementById('select-rend-temp').value;
+      const lista = (datosGlobales.rendimiento[temp].etapasDetalle || []).filter(d => d.etapa === tr.dataset.etapa);
+      const html = `<table ${estiloSub}>
+          <thead><tr><th ${tdPlano}>Especie</th><th>% Rend</th><th>Salida (t)</th><th>Merma (t)</th></tr></thead>
+          <tbody>${lista.map(d => { const s = nD(d.salidaTon), m = nD(d.mermaTon); return `<tr><td ${tdPlano}><b>${d.especie}</b></td><td>${badgeD(s + m > 0 ? s / (s + m) * 100 : null, 95)}</td><td>${s.toFixed(2)}</td><td>${m.toFixed(2)}</td></tr>`; }).join('')}</tbody>
+        </table>`;
+      filaDesplegable(tr, 4, html, '.det-lbl', tr.querySelector('.det-lbl').textContent.replace('▾ ocultar detalle', '▸ ver por especie'), '▾ ocultar detalle');
+    }
+
+    function toggleDetalleProductorRend(tr) {
+      const temp = document.getElementById('select-rend-temp').value;
+      const p = (datosGlobales.rendimiento[temp].matriz3 || []).find(x => x.productor === tr.dataset.productor);
+      if (!p) return;
+      const html = `<table ${estiloSub}>
+          <thead><tr><th ${tdPlano}>Materia Prima</th><th>% PT</th><th>% PT sin subprod.</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Saldo (t)</th></tr></thead>
+          <tbody>${(p.detalle || []).map(d => { const mp = nD(d.mpTon), pt = nD(d.ptTon), sub = nD(d.subprodTon); return `<tr><td ${tdPlano}><b>${d.especie}</b></td><td>${badgeD(mp > 0 ? pt / mp * 100 : null, 80)}</td><td>${(mp - sub) > 0 ? badgeD(pt / (mp - sub) * 100, 80) : (sub > 0 ? '<span class="badge badge-yellow">Todo subprod.</span>' : '--')}</td><td>${mp.toFixed(2)}</td><td>${pt.toFixed(2)}</td><td>${sub.toFixed(2)}</td><td>${nD(d.desechoTon).toFixed(2)}</td><td>${nD(d.saldoTon).toFixed(2)}</td></tr>`; }).join('')}</tbody>
+        </table>`;
+      filaDesplegable(tr, 9, html, '.det-lbl', '▸ ver por materia prima', '▾ ocultar detalle');
+    }
+
+    function toggleDetalleEmpaque(tr) {
+      const f = ((datosGlobales.rendimientoEmpaque || {}).tabla || []).find(x => x.formato === tr.dataset.formato);
+      if (!f) return;
+      const html = `<table ${estiloSub}>
+          <thead><tr><th ${tdPlano}>Especie</th><th>% Rend</th><th>Prog (t)</th><th>PT (t)</th><th>Merma (t)</th></tr></thead>
+          <tbody>${(f.detalle || []).map(d => { const pr = nD(d.programadoTon), pt = nD(d.empacadoTon); return `<tr><td ${tdPlano}><b>${d.especie}</b></td><td>${badgeD(pr > 0 ? pt / pr * 100 : null, 97)}</td><td>${pr.toFixed(2)}</td><td>${pt.toFixed(2)}</td><td>${nD(d.mermaTon).toFixed(2)}</td></tr>`; }).join('')}</tbody>
+        </table>`;
+      filaDesplegable(tr, 5, html, '.det-lbl', '▸ ver por especie', '▾ ocultar detalle');
     }
 
     // Recepciones por productor: detalle por producto (especie) al tocar la fila
@@ -911,8 +1011,8 @@
       const tot = (p.detalle || []).reduce((a, x) => a + n(x.totalTon), 0);
       const f = v => n(v) ? n(v).toFixed(2) : '—';
       const html = `<table ${estiloSub}>
-          <thead><tr><th ${tdPlano}>Producto</th><th>Total (t)</th><th>%</th><th>Proceso (t)</th><th>Servicio (t)</th><th>Guarda 0°C (t)</th><th>Cong. -20°C (t)</th><th>Tarjas</th></tr></thead>
-          <tbody>${p.detalle.map(x => `<tr><td ${tdPlano}><b>${x.especie}</b></td><td><b>${n(x.totalTon).toFixed(2)}</b></td><td>${tot ? (n(x.totalTon) / tot * 100).toFixed(1) + '%' : '--'}</td><td>${f(x.procesoTon)}</td><td>${f(x.servicioTon)}</td><td>${f(x.guardaTon)}</td><td>${f(x.congeladoTon)}</td><td>${x.tarjas}</td></tr>`).join('')}</tbody>
+          <thead><tr><th ${tdPlano}>Producto</th><th>Total (t)</th><th>Proceso (t)</th><th>Servicio (t)</th><th>Guarda 0°C (t)</th><th>Cong. -20°C (t)</th><th>Tarjas</th></tr></thead>
+          <tbody>${p.detalle.map(x => `<tr><td ${tdPlano}><b>${x.especie}</b></td><td><b>${n(x.totalTon).toFixed(2)}</b></td><td>${f(x.procesoTon)}</td><td>${f(x.servicioTon)}</td><td>${f(x.guardaTon)}</td><td>${f(x.congeladoTon)}</td><td>${x.tarjas}</td></tr>`).join('')}</tbody>
         </table>`;
       filaDesplegable(tr, 6, html, '.det-lbl', '▸ ver por producto', '▾ ocultar detalle');
     }
