@@ -232,10 +232,10 @@
   <div id="tab-diario" class="content-section active">
     <div class="rd-top">
     <div class="kpi-card-centered">
-      <div class="kpi-title" id="rd-sem-titulo">Rendimiento PT de la Semana</div>
+      <div class="kpi-title" id="rd-sem-titulo">Rendimiento PT últimos 5 días</div>
       <div class="kpi-value" id="rd-sem-rend">--%</div>
       <div class="kpi-sub" id="rd-sem-sub">M/P procesada: -- t | PT: -- t</div>
-      <div class="kpi-sub" id="rd-sem-rec" style="font-size:0.75rem; color:var(--text-muted);">Recepción semana: -- t</div>
+      <div class="kpi-sub" id="rd-sem-rec" style="font-size:0.75rem; color:var(--text-muted);">Recepción últimos 5 días: -- t</div>
     </div>
     <div class="table-container" id="rd-tabla-semana"></div>
     </div>
@@ -423,7 +423,7 @@
     }
 
     // ========================================================
-    // 4. REPORTE DIARIO (semana en curso + detalle por día)
+    // 4. REPORTE DIARIO (últimos 5 días con datos antes de hoy + detalle por día)
     // ========================================================
     const fmtT = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     const fmtP = v => (v == null ? '--' : (v * 100).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
@@ -445,20 +445,20 @@
         return;
       }
       const s = rd.semana || {};
-      document.getElementById('rd-sem-titulo').textContent = 'Rendimiento PT ' + (s.dia ? s.dia.replace('SEMANA', 'Semana') : 'de la Semana');
+      document.getElementById('rd-sem-titulo').textContent = 'Rendimiento PT ' + (s.dia ? s.dia.replace(/^ÚLTIMOS (\d+) DÍAS/, 'últimos $1 días').replace('SEMANA', 'Semana') : 'últimos días');
       document.getElementById('rd-sem-rend').innerHTML = `<div style="display:flex; justify-content:center; gap:18px; align-items:flex-end;">
           <div><div>${fmtP(s.rendPT)}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT</div></div>
           <div style="color:var(--green);"><div>${fmtP(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT sin subprod.</div></div></div>`;
       document.getElementById('rd-sem-sub').textContent = `M/P procesada: ${fmtT(s.mpProcesada)} t | PT: ${fmtT(s.pt)} t | Subproducto: ${fmtT(s.subproductos)} t`;
-      document.getElementById('rd-sem-rec').textContent = `Recepción semana: ${fmtT(s.recepcion)} t (Compra ${fmtT(s.compra)} | Servicio ${fmtT(s.servicio)} | Guarda ${fmtT(s.guarda)} | Congelado ${fmtT(s.congelado)})`;
+      document.getElementById('rd-sem-rec').textContent = `Recepción ${rd.dias.length} días: ${fmtT(s.recepcion)} t (Compra ${fmtT(s.compra)} | Servicio ${fmtT(s.servicio)} | Guarda ${fmtT(s.guarda)} | Congelado ${fmtT(s.congelado)})`;
 
       document.getElementById('rd-tabla-semana').innerHTML = `
-        <div class="table-title">Resumen de la Semana por Día</div>
+        <div class="table-title">Resumen últimos ${rd.dias.length} días</div>
         <table>
           <thead><tr><th>Día</th><th>% PT</th><th>% PT sin subprod.</th><th>Recepción (t)</th><th>M/P procesada (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Semielab. (t)</th></tr></thead>
           <tbody>
             ${rd.dias.map(d => `<tr><td><b>${d.dia}</b></td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
-            <tr style="font-weight:800; background:#f1f5f9;"><td>Semana</td><td>${badgeRend(s.rendPT)}</td><td>${badgeRend(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.subproductos)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td></tr>
+            <tr style="font-weight:800; background:#f1f5f9;"><td>Total ${rd.dias.length} días</td><td>${badgeRend(s.rendPT)}</td><td>${badgeRend(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.subproductos)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td></tr>
           </tbody>
         </table>`;
 
