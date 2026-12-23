@@ -1,4 +1,4 @@
-const CACHE_NAME = 'petroval-planta-v27'; // <--- Incrementar para forzar actualización
+const CACHE_NAME = 'petroval-planta-v28'; // <--- Incrementar para forzar actualización
 const ASSETS = [
   './',
   './index.html',
@@ -33,5 +33,41 @@ self.addEventListener('fetch', (e) => {
   }
   e.respondWith(
     caches.match(e.request).then((response) => response || fetch(e.request))
+  );
+});
+
+// ===== AVISOS: llega un aviso cuando se actualizan los datos =====
+const API_URL = 'https://script.google.com/macros/s/AKfycbxGtaDp3qulvPaxYoBgKBmE6XoGZkoAiy_Y2Ve3WkNZybhPrv4q33KA1FYhvZnLpNw/exec'; // la misma de index.html
+
+async function textoDelAviso() {
+  try {
+    const res = await fetch(API_URL + '?accion=ultimoAviso', { signal: AbortSignal.timeout(5000) });
+    const json = await res.json();
+    if (json.texto) return json.texto;
+  } catch (e) {
+    console.warn('Aviso sin detalle', e);
+  }
+  return 'Hay datos nuevos en la app.';
+}
+
+self.addEventListener('push', (e) => {
+  e.waitUntil(
+    textoDelAviso().then((texto) => self.registration.showNotification('Petroval Planta', {
+      body: texto,
+      icon: './icon-192.png',
+      tag: 'datos',
+      renotify: true
+    }))
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+      if (!ventanas.length) return self.clients.openWindow('./index.html');
+      ventanas[0].postMessage('sincronizar');
+      return ventanas[0].focus();
+    })
   );
 });

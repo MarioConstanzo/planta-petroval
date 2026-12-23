@@ -27,7 +27,14 @@
     #install-banner { display: none; background: linear-gradient(135deg, #334084, #70a0cd); color: white; padding: 12px 16px; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 600; position: sticky; top: 0; z-index: 110; }
     #btn-install { background: white; color: var(--primary); border: none; padding: 6px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
 
-    header { background: white; padding: 14px 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); display: flex; flex-direction: column; align-items: center; border-bottom: 3px solid var(--primary); }
+    #avisos-banner { display: none; background: #eef4ff; color: var(--primary); padding: 10px 16px; align-items: center; gap: 10px; font-size: 0.8rem; font-weight: 600; border-bottom: 1px solid var(--border); }
+    #avisos-banner span { flex: 1; }
+    #avisos-banner button { border: none; padding: 8px 12px; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; background: none; color: var(--text-muted); }
+    #avisos-banner #btn-avisos-si { background: var(--primary); color: white; }
+    #btn-avisos { display: none; position: absolute; top: 10px; right: 12px; width: 42px; height: 42px; border: none; border-radius: 50%; background: #f1f5f9; color: var(--text-muted); font-size: 1.1rem; cursor: pointer; }
+    #btn-avisos.activo { background: #e2f5e1; color: var(--green); }
+
+    header { position: relative; background: white; padding: 14px 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); display: flex; flex-direction: column; align-items: center; border-bottom: 3px solid var(--primary); }
     .logo-container { width: 100%; max-width: 220px; margin-bottom: 6px; display: flex; justify-content: center; }
     .logo-container img { width: 100%; height: auto; object-fit: contain; }
     header .subtitle { font-size: 0.8rem; color: var(--text-muted); font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
@@ -91,7 +98,8 @@
     /* ==================== VISTA PC (pantallas anchas) ==================== */
     @media (min-width: 1024px) {
       body { padding-bottom: 40px; }
-      header { flex-direction: row; justify-content: space-between; padding: 10px 32px; }
+      header { flex-direction: row; justify-content: space-between; padding: 10px 88px 10px 32px; }
+      #btn-avisos { top: 50%; right: 32px; transform: translateY(-50%); }
       .logo-container { max-width: 170px; margin-bottom: 0; }
       header .subtitle { font-size: 0.9rem; }
       .status-bar { padding: 8px 32px; }
@@ -135,6 +143,7 @@
       <img src="logo-petroval.jpg" alt="Petroval Frozen Foods">
     </div>
     <div class="subtitle">Panel de Control Operativo</div>
+    <button id="btn-avisos" aria-label="Avisos de datos nuevos"><i class="fa-solid fa-bell-slash"></i></button>
   </header>
 
   <button class="btn-sync-float" onclick="sincronizarDatos()" title="Sincronizar">
@@ -144,6 +153,12 @@
   <div id="status-bar" class="status-bar status-online">
     <span id="status-text"><i class="fa-solid fa-circle-check"></i> En Línea</span>
     <span id="last-update">Datos actualizados al: --:--</span>
+  </div>
+
+  <div id="avisos-banner">
+    <span id="avisos-texto"></span>
+    <button id="btn-avisos-no">Ahora no</button>
+    <button id="btn-avisos-si">Activar</button>
   </div>
 
   <div class="tabs">
@@ -1231,6 +1246,114 @@
       navigator.serviceWorker.register('./sw.js').catch(err => console.error(err));
     }
 
+    // ========================================================
+    // AVISOS EN EL TELÉFONO (cuando se actualizan los datos)
+    // ========================================================
+    const AVISO_INVITACION = '🔔 Recibe un aviso cuando se actualicen los datos';
+    const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const estaInstalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const soportaAvisos = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+    function mostrarBannerAvisos(texto, conActivar) {
+      document.getElementById('avisos-texto').textContent = texto;
+      document.getElementById('btn-avisos-si').style.display = conActivar ? '' : 'none';
+      document.getElementById('btn-avisos-no').textContent = conActivar ? 'Ahora no' : 'Cerrar';
+      document.getElementById('avisos-banner').style.display = 'flex';
+    }
+
+    function pintarBotonAvisos(activo) {
+      const btn = document.getElementById('btn-avisos');
+      btn.style.display = 'block';
+      btn.classList.toggle('activo', activo);
+      btn.innerHTML = `<i class="fa-solid ${activo ? 'fa-bell' : 'fa-bell-slash'}"></i>`;
+    }
+
+    async function enviarSuscripcion(accion, sub) {
+      // Sin encabezados propios: así Apps Script acepta el envío desde la app
+      const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ accion, endpoint: sub.endpoint }) });
+      const json = await res.json();
+      if (json.status !== 'success') throw new Error(json.message);
+      if (accion === 'suscribir') localStorage.setItem('petroval_avisos_dia', new Date().toDateString());
+    }
+
+    async function suscribirAvisos() {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const { clave } = await (await fetch(API_URL + '?accion=clavePush')).json();
+        if (!clave) throw new Error('El servidor todavía no tiene los avisos configurados');
+        const bytes = Uint8Array.from(atob(clave.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+      }
+      await enviarSuscripcion('suscribir', sub);
+      localStorage.setItem('petroval_avisos', 'si');
+    }
+
+    async function activarAvisos() {
+      if (!soportaAvisos) {
+        mostrarBannerAvisos(esIOS && !estaInstalada
+          ? 'En iPhone, primero instala la app: toca Compartir, luego "Agregar a inicio", y ábrela desde ese ícono.'
+          : 'Este teléfono o navegador no permite avisos.', false);
+        return;
+      }
+      const permiso = await Notification.requestPermission();
+      if (permiso === 'denied') {
+        mostrarBannerAvisos('Los avisos están bloqueados. Permite las notificaciones de esta app en los ajustes del teléfono.', false);
+        return;
+      }
+      if (permiso !== 'granted') return;
+      mostrarBannerAvisos('Activando avisos…', false);
+      try {
+        await suscribirAvisos();
+        pintarBotonAvisos(true);
+        mostrarBannerAvisos('✅ Listo. Te avisaremos cuando haya datos nuevos.', false);
+      } catch (e) {
+        console.warn('No se pudieron activar los avisos', e);
+        mostrarBannerAvisos('No se pudieron activar los avisos. Revisa la señal e intenta de nuevo.', true);
+      }
+    }
+
+    async function desactivarAvisos() {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      localStorage.setItem('petroval_avisos', 'no');
+      pintarBotonAvisos(false);
+      mostrarBannerAvisos('Avisos desactivados en este teléfono.', false);
+      if (sub) {
+        await sub.unsubscribe();
+        enviarSuscripcion('desuscribir', sub).catch(e => console.warn('El servidor lo quitará en el próximo envío', e));
+      }
+    }
+
+    document.getElementById('btn-avisos').addEventListener('click', ev => {
+      if (ev.currentTarget.classList.contains('activo')) desactivarAvisos();
+      else activarAvisos();
+    });
+    document.getElementById('btn-avisos-si').addEventListener('click', activarAvisos);
+    document.getElementById('btn-avisos-no').addEventListener('click', () => {
+      document.getElementById('avisos-banner').style.display = 'none';
+      if (!localStorage.getItem('petroval_avisos')) localStorage.setItem('petroval_avisos', 'no');
+    });
+
+    function iniciarAvisos() {
+      if (!soportaAvisos && !esIOS) return;
+      const preferencia = localStorage.getItem('petroval_avisos');
+      const activo = preferencia === 'si' && soportaAvisos && Notification.permission === 'granted';
+      pintarBotonAvisos(activo);
+      if (!preferencia) mostrarBannerAvisos(AVISO_INVITACION, true);
+      // Una vez al día confirma la inscripción, por si el teléfono la renovó
+      if (activo && navigator.onLine && localStorage.getItem('petroval_avisos_dia') !== new Date().toDateString()) {
+        suscribirAvisos().catch(e => console.warn('No se pudo confirmar la inscripción a los avisos', e));
+      }
+    }
+
+    // Al tocar un aviso con la app ya abierta, trae los datos nuevos
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', ev => {
+        if (ev.data === 'sincronizar') sincronizarDatos();
+      });
+    }
+
     let deferredPrompt;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -1256,6 +1379,7 @@
     });
 
     actualizarEstadoRed();
+    iniciarAvisos();
     sincronizarDatos();
   </script>
 </body>
