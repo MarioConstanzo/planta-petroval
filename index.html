@@ -492,7 +492,8 @@
       else x = x.replace(',', '.');
       return parseFloat(x) || 0;
     };
-    const etiquetaDia = d => d.dia + (d.enCurso ? ' (en curso)' : '');
+    // La hoja también puede traer "(en curso)" en el nombre del día: se muestra una sola vez
+    const etiquetaDia = d => d.dia + (d.enCurso && !/en curso/i.test(d.dia) ? ' (en curso)' : '');
     const fmtT = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     const fmtP = v => (v == null ? '--' : (v * 100).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
     const fmtN = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { maximumFractionDigits: 0 }));
@@ -601,7 +602,7 @@
         <table>
           <thead><tr><th>Día</th><th>% PT</th><th>% PT sin subprod.</th><th>Recepción (t)</th><th>M/P procesada (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Semielab. (t)</th></tr></thead>
           <tbody>
-            ${dias.map(d => `<tr><td><b>${d.dia}</b>${d.enCurso ? '<span class="sub-id">en curso</span>' : ''}</td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
+            ${dias.map(d => `<tr><td><b>${d.dia}</b>${d.enCurso && !/en curso/i.test(d.dia) ? '<span class="sub-id">en curso</span>' : ''}</td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
             <tr style="font-weight:800; background:#f1f5f9;"><td>Total ${nDias}</td><td>${badgeRend(s.rendPT)}</td><td>${badgeRend(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.subproductos)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td></tr>
           </tbody>
         </table>`;
