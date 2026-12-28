@@ -486,6 +486,15 @@
     // ========================================================
     // 4. REPORTE DIARIO (últimos días con datos, incluido el día en curso + detalle por día)
     // ========================================================
+    // Texto a número. La hoja mezcla "1,041.65" (coma de miles) con "139,36" (coma decimal):
+    // si hay coma y punto, el último es el decimal; una coma sola seguida de 3 cifras es de miles ("1,257").
+    const aNumero = v => {
+      let x = String(v == null ? '' : v).replace(/[%\s]/g, '');
+      if (x.includes(',') && x.includes('.')) x = x.lastIndexOf(',') > x.lastIndexOf('.') ? x.replace(/\./g, '').replace(',', '.') : x.replace(/,/g, '');
+      else if (/^-?[1-9]\d{0,2}(,\d{3})+$/.test(x)) x = x.replace(/,/g, '');
+      else x = x.replace(',', '.');
+      return parseFloat(x) || 0;
+    };
     const etiquetaDia = d => d.dia + (d.enCurso ? ' (en curso)' : '');
     const fmtT = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     const fmtP = v => (v == null ? '--' : (v * 100).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
@@ -1000,7 +1009,7 @@
       document.getElementById('rend-kpi-reproceso').textContent = dataTemp.kpis.tasaReproceso;
 
       let html = '';
-      const nF = v => { const n = parseFloat(String(v == null ? '0' : v).replace('%', '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+      const nF = aNumero;
       const sumF = (arr, k) => arr.reduce((a, r) => a + nF(r[k]), 0);
       const pctF = v => isFinite(v) ? v.toFixed(2) + '%' : '--';
       const setKpi = (titulo, valor, sub, tA, vA, tB, vB) => {
@@ -1088,7 +1097,7 @@
       // --- MATRIZ 2: POR MATERIA PRIMA ---
       } else if (matrizRendActiva === 'm2') {
         const listaM2 = dataTemp.matriz2.filter(r => r.especie && !r.especie.toLowerCase().includes('especie') && !r.especie.toLowerCase().includes('matriz'));
-        const num = v => { const n = parseFloat(String(v || '0').replace(',', '.')); return isNaN(n) ? 0 : n; };
+        const num = aNumero;
         const m5 = {};
         (dataTemp.matriz5 || []).forEach(r => { if (r.especie) m5[r.especie.trim().toUpperCase()] = r; });
         const filas = listaM2.map(r => {
@@ -1285,7 +1294,7 @@
           document.getElementById('rend-kpi-titulo-merma').textContent = 'Semielaborado IQF';
           document.getElementById('rend-kpi-merma').textContent = `${wip.kpis.semielaboradoTon} t`;
           document.getElementById('rend-kpi-titulo-reproceso').textContent = 'Inventario WIP';
-          document.getElementById('rend-kpi-reproceso').textContent = `${(parseFloat(wip.kpis.mpCamaraTon || 0) + parseFloat(wip.kpis.semielaboradoTon || 0)).toFixed(1)} t`;
+          document.getElementById('rend-kpi-reproceso').textContent = `${(aNumero(wip.kpis.mpCamaraTon) + aNumero(wip.kpis.semielaboradoTon)).toFixed(1)} t`;
         }
         html = `
           <div class="table-title">1. Materia Prima en Cámara Pendiente de Proceso</div>
@@ -1341,10 +1350,10 @@
       const lista = datosGlobales.rendimiento[temp].matriz5.filter(r => r.especie && !r.especie.toLowerCase().includes('especie') && !r.especie.toLowerCase().includes('matriz'));
       const r = lista[i];
       if (!r || !r.detalleSubprod) return;
-      const mp = parseFloat(r.entradaTon) || 0;
+      const mp = aNumero(r.entradaTon);
       const items = r.detalleSubprod.split(' | ').map(x => {
         const k = x.lastIndexOf(':');
-        return { nombre: x.slice(0, k).trim(), t: parseFloat(x.slice(k + 1)) || 0 };
+        return { nombre: x.slice(0, k).trim(), t: aNumero(x.slice(k + 1)) };
       });
       const totSub = items.reduce((a, x) => a + x.t, 0);
       const p = v => isFinite(v) ? v.toFixed(2) + '%' : '--';
@@ -1362,7 +1371,7 @@
     }
 
     // ---- Rendimiento: detalles desplegables ----
-    const nD = v => { const n = parseFloat(String(v == null ? '0' : v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+    const nD = aNumero;
     const pctD = v => (v == null || !isFinite(v)) ? '--' : v.toFixed(2) + '%';
     const badgeD = (v, lim) => v == null || !isFinite(v) ? '--' : `<span class="badge ${v >= lim ? 'badge-green' : 'badge-yellow'}">${pctD(v)}</span>`;
 
@@ -1443,7 +1452,7 @@
       const temp = document.getElementById('select-recep-temp').value;
       const p = (datosGlobales.recepciones.porProductor[temp] || []).find(x => x.productor === tr.dataset.productor);
       if (!p) return;
-      const n = v => parseFloat(String(v || '0').replace(',', '.')) || 0;
+      const n = aNumero;
       const tot = (p.detalle || []).reduce((a, x) => a + n(x.totalTon), 0);
       const f = v => n(v) ? n(v).toFixed(2) : '—';
       const html = `<table ${estiloSub}>
