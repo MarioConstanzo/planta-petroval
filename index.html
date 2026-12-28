@@ -883,12 +883,14 @@
       // --- MATRIZ 4: EVOLUCIÓN MENSUAL ---
       } else if (matrizRendActiva === 'm4') {
         const listaM4 = dataTemp.matriz4.filter(r => r.mes && !r.mes.toLowerCase().includes('mes') && !r.mes.toLowerCase().includes('matriz') && nF(r.entradaTon) > 0);
+        // La hoja a veces trae el % como fracción sin signo (0.0356 = 3.56%)
+        const pct4 = v => { const x = String(v == null ? '' : v).trim().replace(',', '.'); return !x ? '--' : /^\d*\.?\d+$/.test(x) && Number(x) <= 1 ? (Number(x) * 100).toFixed(2) + '%' : String(v); };
         const conAux4 = listaM4.some(r => r.subprodTon != null);
         const ult4 = listaM4[listaM4.length - 1] || {};
         const fU = filaBalance(nF(ult4.entradaTon), nF(ult4.ptTon), nF(ult4.subprodTon), nF(ult4.desechoTon), nF(ult4.saldoTon));
         setKpiHtml(`Rendimiento ${ult4.mes || 'último mes'}`, conAux4 ? dosPct(ult4.rendPT || '--', pctF(fU.rendSin)) : (ult4.rendPT || '--'),
           `M/P: ${ult4.entradaTon || '--'} t | PT: ${ult4.ptTon || '--'} t`,
-          `Merma ${ult4.mes || ''}`, ult4.merma || '--', `Reproceso ${ult4.mes || ''}`, ult4.reproceso || '--');
+          `Merma ${ult4.mes || ''}`, pct4(ult4.merma), `Reproceso ${ult4.mes || ''}`, pct4(ult4.reproceso));
         html = conAux4 ? `
           <div class="table-title">Evolución Mensual de la Temporada (${temp})</div>
           <table>
@@ -897,8 +899,8 @@
               ${listaM4.map(r => `
                 <tr>
                   <td><strong>${r.mes}</strong></td>${celdasBalance(filaBalance(nF(r.entradaTon), nF(r.ptTon), nF(r.subprodTon), nF(r.desechoTon), nF(r.saldoTon)))}
-                  <td>${r.merma || '--'}</td>
-                  <td>${r.reproceso || '--'}</td>
+                  <td>${pct4(r.merma)}</td>
+                  <td>${pct4(r.reproceso)}</td>
                 </tr>`).join('')}
             </tbody>
           </table>${nota(NOTA.pt, NOTA.ptSin, NOTA.merma, NOTA.reproceso, NOTA.saldo)}` : `
@@ -910,8 +912,8 @@
                 <tr>
                   <td><strong>${r.mes}</strong></td>
                   <td><span class="badge badge-green">${r.rendPT}</span></td>
-                  <td>${r.merma || '--'}</td>
-                  <td>${r.reproceso || '--'}</td>
+                  <td>${pct4(r.merma)}</td>
+                  <td>${pct4(r.reproceso)}</td>
                   <td>${r.entradaTon}</td>
                   <td>${r.ptTon}</td>
                 </tr>`).join('')}
