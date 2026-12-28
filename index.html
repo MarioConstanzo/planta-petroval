@@ -73,12 +73,16 @@
 
     /* Filtro de días del Reporte Diario */
     .filtro-dias { margin-bottom: 14px; }
-    .filtro-dias .filtro-titulo { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; }
-    .filtro-fila { display: flex; flex-wrap: wrap; gap: 6px; }
-    .filtro-fila + .filtro-fila { margin-top: 8px; }
-    .filtro-fila .subnav-btn { min-height: 40px; }
-    .filtro-fila .dia { flex: 0 0 auto; min-width: 58px; border-radius: 10px; padding: 8px 6px; }
-    .filtro-dias .filtro-aviso { font-size: 0.72rem; color: var(--text-muted); margin-top: 8px; }
+    .filtro-rapido { display: grid; grid-template-columns: 0.8fr 0.8fr 1.2fr 1.2fr; gap: 6px; }
+    .filtro-dias .subnav-btn { min-height: 44px; padding: 6px 4px; border-radius: 12px; }
+    .filtro-dias .subnav-btn:disabled { opacity: 0.55; cursor: default; }
+    .filtro-dias .subnav-btn small { display: block; font-size: 0.62rem; font-weight: 600; }
+    .filtro-panel { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-top: 8px; }
+    .filtro-semanas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .filtro-dias .filtro-semanas .subnav-btn { flex: 0 0 auto; padding: 6px 14px; border-radius: 20px; }
+    .filtro-semana-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
+    .filtro-dias .filtro-aviso { font-size: 0.75rem; color: var(--text-muted); margin-top: 10px; }
+    @media (min-width: 1024px) { .filtro-rapido, .filtro-panel { max-width: 560px; } }
 
     .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
     .table-title { padding: 12px 14px; font-size: 0.82rem; font-weight: 700; background: #e2e8f0; color: var(--primary); border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -525,21 +529,38 @@
       ['♻ Reproceso', 'fruta que sale de un proceso y vuelve a entrar a otro.']
     ]) + '<div style="margin-top:8px;">Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver todas sus salidas (PT, subproductos, desecho, saldo y reproceso).</div>';
 
-    // Filtro de días: todos, una semana (lunes a domingo) o los días que se marquen
+    // Filtro de días: todos, hoy, ayer, estaSemana, una semana (lunes a domingo) o días marcados de una semana
     let filtroDias = { tipo: 'todos' };
-    const lunesDe = fecha => {
+    let panelDiasAbierto = false;
+    const sumarDias = (fecha, n) => {
       const f = new Date(fecha + 'T12:00:00Z');
-      f.setUTCDate(f.getUTCDate() - (f.getUTCDay() + 6) % 7);
+      f.setUTCDate(f.getUTCDate() + n);
       return f.toISOString().slice(0, 10);
     };
+    const lunesDe = fecha => sumarDias(fecha, -((new Date(fecha + 'T12:00:00Z').getUTCDay() + 6) % 7));
+    // El día de la planta cierra a las 6:00: hasta esa hora "hoy" sigue siendo el día anterior
+    const hoyPlanta = () => new Date(Date.now() - 6 * 3600000).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
     const fechaCorta = d => d.dia.split(' ')[1]; // 'Lunes 14-Dic' -> '14-Dic'
     const rangoDias = dias => dias.length === 1 ? fechaCorta(dias[0]) : `${fechaCorta(dias[0])} al ${fechaCorta(dias[dias.length - 1])}`;
 
+    function diasDelFiltro(rd, filtro) {
+      const hoy = hoyPlanta();
+      const incluye = {
+        hoy: f => f === hoy,
+        ayer: f => f === sumarDias(hoy, -1),
+        estaSemana: f => lunesDe(f) === lunesDe(hoy),
+        semana: f => lunesDe(f) === filtro.lunes,
+        dias: f => filtro.fechas.includes(f)
+      }[filtro.tipo];
+      return incluye ? rd.dias.filter(d => incluye(d.fecha)) : rd.dias;
+    }
+
+    // Si lo elegido ya no tiene datos (p. ej. empezó un día nuevo), vuelve a mostrar todos
     function diasElegidos(rd) {
-      const dias = filtroDias.tipo === 'semana' ? rd.dias.filter(d => lunesDe(d.fecha) === filtroDias.lunes)
-        : filtroDias.tipo === 'dias' ? rd.dias.filter(d => filtroDias.fechas.includes(d.fecha))
-        : rd.dias;
-      return dias.length ? dias : rd.dias;
+      const dias = diasDelFiltro(rd, filtroDias);
+      if (dias.length) return dias;
+      filtroDias = { tipo: 'todos' };
+      return rd.dias;
     }
 
     // Total de varios días. Los % salen de los kilos sumados, no del promedio de los % de cada día
@@ -551,33 +572,59 @@
       return t;
     }
 
+    function elegirRapido(tipo) {
+      filtroDias = { tipo };
+      panelDiasAbierto = false;
+      renderizarReporteDiario();
+    }
+
+    function abrirPanelDias() {
+      panelDiasAbierto = !panelDiasAbierto;
+      renderizarReporteDiario();
+    }
+
     function elegirSemana(lunes) {
       filtroDias = lunes ? { tipo: 'semana', lunes } : { tipo: 'todos' };
       renderizarReporteDiario();
     }
 
-    // Con todos a la vista, el primer toque deja solo ese día; los siguientes agregan o quitan
+    // Con la semana completa, el primer toque deja solo ese día; los siguientes agregan o quitan
     function alternarDia(fecha) {
-      const rd = datosGlobales.reporteDiario;
-      const elegidos = diasElegidos(rd);
-      const actuales = elegidos.length === rd.dias.length ? [] : elegidos.map(d => d.fecha);
+      const lunes = lunesDe(fecha);
+      const semana = datosGlobales.reporteDiario.dias.map(d => d.fecha).filter(f => lunesDe(f) === lunes);
+      const actuales = filtroDias.tipo === 'dias' ? filtroDias.fechas : [];
       const fechas = actuales.includes(fecha) ? actuales.filter(f => f !== fecha) : [...actuales, fecha];
-      filtroDias = fechas.length && fechas.length < rd.dias.length ? { tipo: 'dias', fechas } : { tipo: 'todos' };
+      filtroDias = fechas.length && fechas.length < semana.length ? { tipo: 'dias', fechas } : { tipo: 'semana', lunes };
       renderizarReporteDiario();
     }
 
     function renderizarFiltroDias(rd, dias) {
-      const todos = dias.length === rd.dias.length;
-      const semanas = [...new Set(rd.dias.map(d => lunesDe(d.fecha)))].map(lunes => ({ lunes, dias: rd.dias.filter(d => lunesDe(d.fecha) === lunes) }));
-      const esSemana = s => !todos && s.dias.length === dias.length && s.dias.every(d => dias.includes(d));
-      const boton = (activo, accion, texto, clase) => `<button class="subnav-btn ${clase || ''} ${activo ? 'active' : ''}" aria-pressed="${activo}" onclick="${accion}">${texto}</button>`;
-      // El reporte trae un número fijo de días: la semana más antigua puede venir cortada
-      const cortada = semanas[0].dias[0].fecha !== semanas[0].lunes && esSemana(semanas[0]);
-      document.getElementById('rd-filtro').innerHTML = `
-        <div class="filtro-titulo">Elige una semana o toca los días que quieras sumar</div>
-        <div class="filtro-fila">${boton(todos, "elegirSemana('')", 'Todos')}${semanas.map(s => boton(esSemana(s), `elegirSemana('${s.lunes}')`, `Semana ${rangoDias(s.dias).replace(/-[^ ]+/g, '')}`)).join('')}</div>
-        <div class="filtro-fila">${rd.dias.map(d => boton(!todos && dias.includes(d), `alternarDia('${d.fecha}')`, `${d.dia.slice(0, 3)} ${fechaCorta(d).split('-')[0]}`, 'dia')).join('')}</div>
-        ${cortada ? `<div class="filtro-aviso">De esta semana la app tiene datos solo desde el ${semanas[0].dias[0].dia}.</div>` : ''}`;
+      const { tipo } = filtroDias;
+      const cont = document.getElementById('rd-filtro');
+      const boton = (activo, accion, texto, extra) => `<button class="subnav-btn ${activo ? 'active' : ''}" aria-pressed="${activo}" onclick="${accion}" ${extra || ''}>${texto}</button>`;
+      const rapido = (id, texto) => {
+        const hay = diasDelFiltro(rd, { tipo: id }).length > 0;
+        return boton(tipo === id, `elegirRapido('${id}')`, hay ? texto : `${texto}<small>sin datos</small>`, hay ? '' : 'disabled');
+      };
+
+      let panel = '';
+      if (panelDiasAbierto) {
+        const semanas = [...new Set(rd.dias.map(d => lunesDe(d.fecha)))].reverse().map(lunes => ({ lunes, dias: rd.dias.filter(d => lunesDe(d.fecha) === lunes) }));
+        const abierta = tipo === 'todos' ? null : semanas.find(s => s.lunes === lunesDe(dias[0].fecha));
+        // El reporte trae un número fijo de días: la semana más antigua puede venir cortada
+        const cortada = abierta && abierta === semanas[semanas.length - 1] && abierta.dias[0].fecha !== abierta.lunes;
+        panel = `<div class="filtro-panel">
+          <div class="filtro-semanas">${boton(!abierta, "elegirSemana('')", 'Todos')}${semanas.map(s => boton(s === abierta, `elegirSemana('${s.lunes}')`, `Semana ${rangoDias(s.dias).replace(/-[^ ]+/g, '')}`)).join('')}</div>
+          ${abierta ? `<div class="filtro-semana-dias">${abierta.dias.map(d => boton(dias.includes(d), `alternarDia('${d.fecha}')`, `${d.dia.slice(0, 3)}<br>${fechaCorta(d).split('-')[0]}`)).join('')}</div>` : ''}
+          <div class="filtro-aviso">${abierta ? 'Toca un día para ver solo ese, y otros para sumarlos.' : 'Elige una semana para ver sus días.'}${cortada ? ` De esta semana la app tiene datos solo desde el ${abierta.dias[0].dia}.` : ''}</div>
+        </div>`;
+      }
+
+      const antes = cont.querySelector('.filtro-semanas');
+      const avance = antes ? antes.scrollLeft : 0;
+      cont.innerHTML = `<div class="filtro-rapido">${rapido('hoy', 'Hoy')}${rapido('ayer', 'Ayer')}${rapido('estaSemana', 'Esta semana')}${boton(tipo === 'semana' || tipo === 'dias', 'abrirPanelDias()', `Elegir días ${panelDiasAbierto ? '▴' : '▾'}`, `aria-expanded="${panelDiasAbierto}"`)}</div>${panel}`;
+      const ahora = cont.querySelector('.filtro-semanas');
+      if (ahora) ahora.scrollLeft = avance;
     }
 
     function renderizarReporteDiario() {
