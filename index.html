@@ -846,9 +846,9 @@
               </tr>
             </thead>
             <tbody>
-              ${filas.map(f => `
-                <tr>
-                  <td><strong>${f.r.especie}</strong></td>
+              ${filas.map(f => { const n = procesosDeMateria(temp, f.r.especie).dentro.length; return `
+                <tr ${n ? `onclick="toggleProcesosMateria(this)" data-especie="${f.r.especie.replace(/"/g, '&quot;')}" style="cursor:pointer;"` : ''}>
+                  <td><strong>${f.r.especie}</strong>${n ? `<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver procesos (${n})</span>` : ''}</td>
                   <td><span class="badge ${parseFloat(f.r.rendPT)>=80?'badge-green':'badge-yellow'}">${f.r.rendPT}</span></td>
                   <td>${f.rendSin == null ? '<span class="badge badge-yellow">Todo subprod.</span>' : `<span class="badge ${f.rendSin>=80?'badge-green':'badge-yellow'}">${pct(f.rendSin)}</span>`}</td>
                   <td>${f.r.entradaTon}</td>
@@ -856,7 +856,7 @@
                   <td>${f.sub.toFixed(2)}</td>
                   <td>${f.r.desechoTon || '0.00'}</td>
                   <td>${f.saldo.toFixed(2)}</td>
-                </tr>`).join('')}
+                </tr>`; }).join('')}
             </tbody>
           </table>
           ${nota(NOTA.pt, NOTA.ptSin, NOTA.saldo)}`;
@@ -1091,6 +1091,47 @@
     const nD = v => { const n = parseFloat(String(v == null ? '0' : v).replace(',', '.')); return isNaN(n) ? 0 : n; };
     const pctD = v => (v == null || !isFinite(v)) ? '--' : v.toFixed(2) + '%';
     const badgeD = (v, lim) => v == null || !isFinite(v) ? '--' : `<span class="badge ${v >= lim ? 'badge-green' : 'badge-yellow'}">${pctD(v)}</span>`;
+
+    // Procesos que forman el % de una materia prima. "dentro" suma lo mismo que la tabla;
+    // "fuera" son los que siguen en marcha o se registraron después de la última carga
+    const mpProceso = p => p.pt + p.sub + p.desecho + p.saldo;
+    function procesosDeMateria(temp, especie) {
+      const lista = (datosGlobales.rendimiento[temp].procesosMateria || []).filter(p => p.especie === especie);
+      const diarios = (datosGlobales.reporteDiario && datosGlobales.reporteDiario.procesos) || [];
+      const enMarcha = new Set(diarios.filter(p => p.estado === 'En marcha').map(p => p.idproceso));
+      const esFuera = p => p.nuevo || enMarcha.has(p.id);
+      return { dentro: lista.filter(p => !esFuera(p)), fuera: lista.filter(esFuera), enMarcha };
+    }
+    function toggleProcesosMateria(tr) {
+      const temp = document.getElementById('select-rend-temp').value;
+      const especie = tr.dataset.especie;
+      const { dentro, fuera, enMarcha } = procesosDeMateria(temp, especie);
+      const dataTemp = datosGlobales.rendimiento[temp];
+      const tabla = dataTemp.matriz2.find(r => r.especie === especie);
+      const finales = dentro.filter(p => p.final), previos = dentro.filter(p => !p.final);
+      const suma = (arr, k) => arr.reduce((a, p) => a + p[k], 0);
+      const sumaMP = arr => arr.reduce((a, p) => a + mpProceso(p), 0);
+      const celdas = (mp, pt, sub, des, sal) => [mp, pt, sub, des, sal].map(v => `<td>${v.toFixed(2)}</td>`).join('');
+      const celdasP = arr => celdas(sumaMP(arr), suma(arr, 'pt'), suma(arr, 'sub'), suma(arr, 'desecho'), suma(arr, 'saldo'));
+      const fila = p => `<tr><td ${tdPlano}><b>${p.id}</b><span class="sub-id">${p.fecha} · ${p.linea}</span></td>
+          <td>${p.pt === 0 && p.sub > 0 ? '<span class="badge badge-yellow">Solo subprod.</span>' : badgeD(p.pt / mpProceso(p) * 100, 80)}</td>${celdasP([p])}</tr>`;
+      const titulo = t => `<tr><td colspan="7" style="position:static; max-width:none; white-space:normal; text-align:left; font-weight:800; padding-top:10px;">${t}</td></tr>`;
+      const difMP = nD(tabla.entradaTon) - sumaMP(dentro), difPT = nD(tabla.ptTon) - suma(dentro, 'pt');
+      const sinCero = v => Math.abs(v) < 0.005 ? '0.00' : v.toFixed(2);
+      const hayDif = Math.abs(difMP) >= 0.05 || Math.abs(difPT) >= 0.05;
+      const etapas = [...new Set(previos.map(p => p.etapa.toLowerCase()))].join(', ');
+      const html = `<div style="font-size:0.74rem; margin:2px 0 8px; line-height:1.45;"><b>${tabla.rendPT}</b> = ${tabla.ptTon} t de PT ÷ ${tabla.entradaTon} t de M/P. Los procesos con más toneladas pesan más: no es el promedio de los porcentajes.</div>
+        <div style="overflow:auto; max-height:60vh; border-radius:8px;"><table ${estiloSub}>
+          <thead><tr><th ${tdPlano}>Proceso</th><th>% PT</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Saldo (t)</th></tr></thead>
+          <tbody>
+            <tr style="font-weight:800; background:#f1f5f9;"><td ${tdPlano}>Total procesos</td><td>${pctD(suma(dentro, 'pt') / sumaMP(dentro) * 100)}</td>${celdasP(dentro)}</tr>
+            ${hayDif ? `<tr style="color:#b45309;"><td ${tdPlano}>Diferencia con la tabla</td><td></td><td>${sinCero(difMP)}</td><td>${sinCero(difPT)}</td><td colspan="3"></td></tr>` : ''}
+            ${finales.map(fila).join('')}
+            ${previos.length ? `<tr style="color:var(--text-muted);"><td ${tdPlano}><b>${previos.length} de etapa previa</b><span class="sub-id">${etapas}: solo suman desecho y saldo</span></td><td>--</td>${celdasP(previos)}</tr>` : ''}
+            ${fuera.length ? titulo('Todavía no entran en el porcentaje') + fuera.map(p => fila(p).replace('</span></td>', `</span><span class="sub-id" style="color:#b45309;">${enMarcha.has(p.id) ? 'en marcha' : 'posterior a la última carga'}</span></td>`)).join('') : ''}
+          </tbody></table></div>`;
+      filaDesplegable(tr, 8, html, '.det-lbl', `▸ ver procesos (${dentro.length})`, '▾ ocultar procesos');
+    }
 
     function toggleDetalleEtapa(tr) {
       const temp = document.getElementById('select-rend-temp').value;
