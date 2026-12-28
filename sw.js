@@ -1,4 +1,4 @@
-const CACHE_NAME = 'petroval-planta-v29'; // <--- Incrementar para forzar actualización
+const CACHE_NAME = 'petroval-planta-v30'; // <--- Incrementar para forzar actualización
 const ASSETS = [
   './',
   './index.html',
@@ -39,26 +39,31 @@ self.addEventListener('fetch', (e) => {
 // ===== AVISOS: llega un aviso cuando se actualizan los datos =====
 const API_URL = 'https://script.google.com/macros/s/AKfycbxGtaDp3qulvPaxYoBgKBmE6XoGZkoAiy_Y2Ve3WkNZybhPrv4q33KA1FYhvZnLpNw/exec'; // la misma de index.html
 
-async function textoDelAviso() {
+// Devuelve los avisos por mostrar. El tag separa los avisos de datos de los demás, para que no se pisen
+async function avisosPorMostrar() {
   try {
     const res = await fetch(API_URL + '?accion=ultimoAviso', { signal: AbortSignal.timeout(5000) });
     const json = await res.json();
-    if (json.texto) return json.texto;
+    if (json.avisos && json.avisos.length) return json.avisos;
+    if (json.texto) return [{ tag: 'datos', texto: json.texto }];
   } catch (e) {
     console.warn('Aviso sin detalle', e);
   }
-  return 'Hay datos nuevos en la app.';
+  return [{ tag: 'datos', texto: 'Hay datos nuevos en la app.' }];
 }
 
 self.addEventListener('push', (e) => {
-  e.waitUntil(
-    textoDelAviso().then((texto) => self.registration.showNotification('Petroval Planta', {
-      body: texto,
-      icon: './icon-192.png',
-      tag: 'datos',
-      renotify: true
-    }))
-  );
+  e.waitUntil((async () => {
+    for (const { tag, texto } of await avisosPorMostrar()) {
+      const visibles = await self.registration.getNotifications({ tag });
+      await self.registration.showNotification('Petroval Planta', {
+        body: texto,
+        icon: './icon-192.png',
+        tag,
+        renotify: !visibles.some((n) => n.body === texto) // si ya está a la vista, no vuelve a sonar
+      });
+    }
+  })());
 });
 
 self.addEventListener('notificationclick', (e) => {

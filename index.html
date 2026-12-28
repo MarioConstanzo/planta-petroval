@@ -252,10 +252,10 @@
   <div id="tab-diario" class="content-section active">
     <div class="rd-top">
     <div class="kpi-card-centered">
-      <div class="kpi-title" id="rd-sem-titulo">Rendimiento PT últimos 5 días</div>
+      <div class="kpi-title" id="rd-sem-titulo">Rendimiento PT últimos días</div>
       <div class="kpi-value" id="rd-sem-rend">--%</div>
       <div class="kpi-sub" id="rd-sem-sub">M/P procesada: -- t | PT: -- t</div>
-      <div class="kpi-sub" id="rd-sem-rec" style="font-size:0.75rem; color:var(--text-muted);">Recepción últimos 5 días: -- t</div>
+      <div class="kpi-sub" id="rd-sem-rec" style="font-size:0.75rem; color:var(--text-muted);">Recepción: -- t</div>
     </div>
     <div class="table-container" id="rd-tabla-semana"></div>
     </div>
@@ -417,6 +417,23 @@
       }
     }
 
+    // Con la app abierta, pregunta cada 5 minutos si hay datos nuevos y los trae sin tocar nada.
+    // Si hay un detalle desplegado espera, para no cerrárselo a quien lo está leyendo.
+    const MINUTOS_REVISION = 5;
+    let ultimaRevision = Date.now();
+    async function revisarDatosNuevos() {
+      if (document.hidden || !navigator.onLine || !datosGlobales) return;
+      if (Date.now() - ultimaRevision < MINUTOS_REVISION * 60000) return;
+      if (document.querySelector('.fila-detalle')) return;
+      ultimaRevision = Date.now();
+      try {
+        const { edicion } = await (await fetch(API_URL + '?accion=edicion')).json();
+        if (edicion && edicion !== datosGlobales.ultimaEdicionSheets) await sincronizarDatos();
+      } catch (e) {
+        console.warn('No se pudo revisar si hay datos nuevos', e);
+      }
+    }
+
     function cargarDesdeCache() {
       const cache = localStorage.getItem('petroval_v2_cache');
       const time = localStorage.getItem('petroval_v2_time') || '--:--';
@@ -443,8 +460,9 @@
     }
 
     // ========================================================
-    // 4. REPORTE DIARIO (últimos 5 días con datos antes de hoy + detalle por día)
+    // 4. REPORTE DIARIO (últimos días con datos, incluido el día en curso + detalle por día)
     // ========================================================
+    const etiquetaDia = d => d.dia + (d.enCurso ? ' (en curso)' : '');
     const fmtT = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     const fmtP = v => (v == null ? '--' : (v * 100).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
     const fmtN = v => (v == null ? '--' : Number(v).toLocaleString('es-CL', { maximumFractionDigits: 0 }));
@@ -494,13 +512,13 @@
         <table>
           <thead><tr><th>Día</th><th>% PT</th><th>% PT sin subprod.</th><th>Recepción (t)</th><th>M/P procesada (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Semielab. (t)</th></tr></thead>
           <tbody>
-            ${rd.dias.map(d => `<tr><td><b>${d.dia}</b></td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
+            ${rd.dias.map(d => `<tr><td><b>${d.dia}</b>${d.enCurso ? '<span class="sub-id">en curso</span>' : ''}</td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
             <tr style="font-weight:800; background:#f1f5f9;"><td>Total ${rd.dias.length} días</td><td>${badgeRend(s.rendPT)}</td><td>${badgeRend(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.subproductos)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td></tr>
           </tbody>
         </table>`;
 
       const previo = sel.value;
-      sel.innerHTML = rd.dias.map(d => `<option value="${d.dia}">${d.dia}</option>`).join('');
+      sel.innerHTML = rd.dias.map(d => `<option value="${d.dia}">${etiquetaDia(d)}</option>`).join('');
       sel.value = rd.dias.some(d => d.dia === previo) ? previo : rd.dias[rd.dias.length - 1].dia;
       document.getElementById('rd-nota').textContent = rd.nota || '';
       renderizarDia();
@@ -1271,7 +1289,7 @@
     // ========================================================
     // AVISOS EN EL TELÉFONO (cuando se actualizan los datos)
     // ========================================================
-    const AVISO_INVITACION = '🔔 Recibe un aviso cuando se actualicen los datos';
+    const AVISO_INVITACION = '🔔 Recibe un aviso con los datos nuevos al cierre de cada turno';
     const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const estaInstalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     const soportaAvisos = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -1328,7 +1346,7 @@
       try {
         await suscribirAvisos();
         pintarBotonAvisos(true);
-        mostrarBannerAvisos('✅ Listo. Te avisaremos cuando haya datos nuevos.', false);
+        mostrarBannerAvisos('✅ Listo. Te avisaremos al cierre de cada turno si hay datos nuevos.', false);
       } catch (e) {
         console.warn('No se pudieron activar los avisos', e);
         mostrarBannerAvisos('No se pudieron activar los avisos. Revisa la señal e intenta de nuevo.', true);
@@ -1403,6 +1421,8 @@
     actualizarEstadoRed();
     iniciarAvisos();
     sincronizarDatos();
+    setInterval(revisarDatosNuevos, 60000);
+    document.addEventListener('visibilitychange', revisarDatosNuevos);
   </script>
 </body>
 </html>
