@@ -1,4 +1,4 @@
-const CACHE_NAME = 'petroval-planta-v28'; // <--- Incrementar para forzar actualización
+const CACHE_NAME = 'petroval-planta-v29'; // <--- Incrementar para forzar actualización
 const ASSETS = [
   './',
   './index.html',

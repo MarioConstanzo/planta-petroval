@@ -92,6 +92,10 @@
     .badge-red { background: #fce8e6; color: var(--red); }
     .badge-yellow { background: #fef3c7; color: #92400e; }
 
+    .nota-pct { font-size: 0.75rem; line-height: 1.45; color: var(--text-muted); padding: 10px 12px; white-space: normal; }
+    .nota-pct b { color: var(--text-main); }
+    .nota-pct .nota-titulo { font-weight: 800; color: var(--primary); margin-bottom: 4px; }
+    .nota-pct div + div { margin-top: 3px; }
     .search-box { width: 100%; padding: 10px 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 0.85rem; margin-bottom: 10px; outline: none; }
     .alerta-error { background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 10px; margin-bottom: 12px; font-size: 0.8rem; display: none; }
 
@@ -241,6 +245,7 @@
     <input type="text" class="search-box" id="buscar-recepcion" placeholder="🔍 Filtrar producto o productor..." onkeyup="filtrarRecepciones()">
 
     <div class="table-container" id="contenedor-tabla-recepcion"></div>
+    <div class="nota-pct" id="recep-nota-pct" style="padding:10px 4px 0;"></div>
   </div>
 
   <!-- ==================== PESTAÑA 4: REPORTE DIARIO ==================== -->
@@ -283,7 +288,7 @@
     <div id="rd-tabla-recepcion"></div>
     </div>
     <div class="table-container" id="rd-tabla-procesos"></div>
-    <div style="font-size:0.7rem; color:var(--text-muted); padding:10px 4px 0;">"% PT" = PT / M/P procesada. "% PT sin subprod." = PT / (M/P − subproducto). "Solo subprod.": el proceso no sacó producto terminado sino solo subproducto (p. ej. cut-tip o colas de espárrago); se muestra el % que salió como subproducto. ♻ = proceso con reproceso (fruta que sale de un proceso y vuelve a entrar a otro). Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver todas sus salidas (PT, subproductos, desecho, saldo y reproceso).</div>
+    <div class="nota-pct" id="rd-nota-pct" style="padding:10px 4px 0;"></div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:6px 4px 10px;" id="rd-nota"></div>
   </div>
 
@@ -451,6 +456,23 @@
     const rendSinSubProc = p => { const base = (p.pt || 0) + (p.desecho || 0) + (p.saldo || 0); return base > 0 ? tope((p.pt || 0) / base) : null; };
     const badgeRend = v => v == null ? '<span class="badge badge-yellow">--</span>'
       : `<span class="badge ${v >= 0.85 ? 'badge-green' : v >= 0.75 ? 'badge-yellow' : 'badge-red'}">${fmtP(v)}</span>`;
+
+    // Explicación de los porcentajes, al pie de cada tabla
+    const NOTA = {
+      pt: ['% PT', 'producto terminado (PT) dividido por toda la materia prima (M/P) procesada.'],
+      ptSin: ['% PT sin subprod.', 'PT dividido por la M/P menos el subproducto. Mide solo la fruta que siguió hacia producto terminado, sin lo que se fue a crumble, jugo, cut-tip, etc.'],
+      saldo: ['Saldo M/P', 'materia prima del lote que aún no se procesa.'],
+      merma: ['% Merma', 'desecho dividido por la M/P.'],
+      reproceso: ['% Reproceso', 'fruta que salió de un proceso y volvió a entrar a otro.'],
+      tasaReproceso: ['Tasa Reproceso', 'fruta que salió de un proceso y volvió a entrar a otro. Es el promedio de los meses de la temporada.']
+    };
+    const notaPct = items => `<div class="nota-titulo">¿Qué significa cada porcentaje?</div>${items.map(([k, v]) => `<div><b>${k}</b>: ${v}</div>`).join('')}`;
+    document.getElementById('rd-nota-pct').innerHTML = notaPct([
+      NOTA.pt, NOTA.ptSin,
+      ['% Útil', 'PT más subproducto, dividido por la M/P. Es todo lo que se aprovechó.'],
+      ['Solo subprod.', 'el proceso no sacó PT, solo subproducto (p. ej. cut-tip o colas de espárrago). Se muestra qué parte de la M/P salió como subproducto.'],
+      ['♻ Reproceso', 'fruta que sale de un proceso y vuelve a entrar a otro.']
+    ]) + '<div style="margin-top:8px;">Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver todas sus salidas (PT, subproductos, desecho, saldo y reproceso).</div>';
 
     function renderizarReporteDiario() {
       const rd = datosGlobales && datosGlobales.reporteDiario;
@@ -713,11 +735,7 @@
                   <td>${f.des.toFixed(2)}</td>
                   <td>${f.saldo.toFixed(2)}</td>`;
       const cabBalance = `<th>% PT</th><th>% PT sin subprod.</th><th>M/P a Procesar (t)</th><th>PT (t)</th><th>Subproducto (t)</th><th>Desecho (t)</th><th>Saldo M/P (t)</th>`;
-      const notaBalance = `<div style="font-size:0.7rem; color:var(--text-muted); padding:8px 12px; white-space:normal;">
-            <b>% PT</b> = PT / toda la M/P a procesar.<br>
-            <b>% PT sin subprod.</b> = PT / (M/P − subproducto): rendimiento de la fruta que siguió hacia producto terminado, sin contar lo que se derivó a subproducto (crumble, jugo, cut-tip, etc.).<br>
-            <b>Saldo M/P</b> = materia prima del lote que aún no se procesa.
-          </div>`;
+      const nota = (...items) => `<div class="nota-pct">${notaPct(items)}</div>`;
       const m5Tot = (dataTemp.matriz5 || []).filter(r => r.especie && !/especie|matriz|total/i.test(r.especie));
       const mpTot = sumF(m5Tot, 'entradaTon'), ptTot = sumF(m5Tot, 'ptTon'), subTot = sumF(m5Tot, 'totalSubprodTon');
 
@@ -729,6 +747,7 @@
         setKpi('Rendimiento de Etapas (ponderado)', pctF(sal1 / (sal1 + mer1) * 100), `Salida conforme: ${sal1.toFixed(2)} t | Merma: ${mer1.toFixed(2)} t`,
           'Etapa con más merma', (listaM1.slice().sort((a, b) => nF(b.mermaTon) - nF(a.mermaTon))[0] || {}).etapa || '--',
           'Tasa Reproceso', dataTemp.kpis.tasaReproceso);
+        const notaEtapas = nota(['% Rend', 'salida conforme de la etapa dividida por la salida conforme más la merma.'], NOTA.tasaReproceso);
         const detEt = dataTemp.etapasDetalle || [];
         if (detEt.length) {
           const grupos = {};
@@ -750,7 +769,7 @@
                   <td>${g.mer.toFixed(2)}</td>
                 </tr>`; }).join('')}
             </tbody>
-          </table>`;
+          </table>${notaEtapas}`;
         } else
         html = `
           <div class="table-title">Rendimiento por Etapa de Proceso (${temp})</div>
@@ -772,7 +791,7 @@
                   <td>${r.mermaTon}</td>
                 </tr>`).join('')}
             </tbody>
-          </table>`;
+          </table>${notaEtapas}`;
 
       // --- MATRIZ 2: POR MATERIA PRIMA ---
       } else if (matrizRendActiva === 'm2') {
@@ -822,11 +841,7 @@
                 </tr>`).join('')}
             </tbody>
           </table>
-          <div style="font-size:0.7rem; color:var(--text-muted); padding:8px 12px; white-space:normal;">
-            <b>% PT</b> = PT / toda la M/P a procesar.<br>
-            <b>% PT sin subprod.</b> = PT / (M/P − subproducto): rendimiento de la fruta que siguió hacia producto terminado, sin contar lo que se derivó a subproducto (crumble, jugo, cut-tip, etc.).<br>
-            <b>Saldo M/P</b> = materia prima del lote que aún no se procesa.
-          </div>`;
+          ${nota(NOTA.pt, NOTA.ptSin, NOTA.saldo)}`;
 
       // --- MATRIZ 3: POR PRODUCTOR ---
       } else if (matrizRendActiva === 'm3') {
@@ -849,7 +864,7 @@
                   <td>${x.r.lotes || '--'}</td>
                 </tr>`).join('')}
             </tbody>
-          </table>${notaBalance}` : `
+          </table>${nota(NOTA.pt, NOTA.ptSin, NOTA.saldo)}` : `
           <div class="table-title">Rendimiento por Productor / Proveedor (${temp})</div>
           <table>
             <thead><tr><th>Productor / Materia Prima</th><th>% Rend</th><th>M/P a Procesar (t)</th><th>PT Obtenido (t)</th><th>Lotes</th></tr></thead>
@@ -863,7 +878,7 @@
                   <td>${r.lotes || '--'}</td>
                 </tr>`).join('')}
             </tbody>
-          </table>`;
+          </table>${nota(['% Rend', NOTA.pt[1]])}`;
 
       // --- MATRIZ 4: EVOLUCIÓN MENSUAL ---
       } else if (matrizRendActiva === 'm4') {
@@ -886,7 +901,7 @@
                   <td>${r.reproceso || '--'}</td>
                 </tr>`).join('')}
             </tbody>
-          </table>${notaBalance}` : `
+          </table>${nota(NOTA.pt, NOTA.ptSin, NOTA.merma, NOTA.reproceso, NOTA.saldo)}` : `
           <div class="table-title">Evolución Mensual de la Temporada (${temp})</div>
           <table>
             <thead><tr><th>Mes / Año</th><th>% Rend PT</th><th>% Merma</th><th>% Reproceso</th><th>M/P a Procesar (t)</th><th>PT Conforme (t)</th></tr></thead>
@@ -901,7 +916,7 @@
                   <td>${r.ptTon}</td>
                 </tr>`).join('')}
             </tbody>
-          </table>`;
+          </table>${nota(['% Rend PT', NOTA.pt[1]], NOTA.merma, NOTA.reproceso)}`;
 
       // --- MATRIZ 5: SUBPRODUCTOS ---
       } else if (matrizRendActiva === 'm5') {
@@ -933,7 +948,10 @@
                 </tr>`).join('')}
             </tbody>
           </table>
-          <div style="font-size:0.7rem; color:var(--text-muted); padding:8px 12px;">% Rend Útil = (PT + subproducto sólido + líquido) / M/P a procesar. % Subprod. = subproducto total / M/P. La M/P y el PT de cada especie están en la pestaña Materia Prima.</div>`;
+          ${nota(
+            ['% Rend Útil', temp === '2026-2027' ? 'PT más subproducto (sólido y líquido), dividido por la M/P. Es todo lo que se aprovechó.' : 'PT más subproducto (sólido y líquido), dividido por la M/P. En las temporadas cerradas, el % de cada especie incluye también el saldo de M/P.'],
+            ['% Subprod.', 'subproducto total dividido por la M/P.'],
+            ...(listaM5.some(r => r.detalleSubprod) ? [['% de la M/P', 'al tocar una especie, qué parte de su M/P terminó en cada subproducto.']] : []))}`;
 
       // --- ÚLTIMA PESTAÑA A: RENDIMIENTO POR EMPAQUE (2026-2027) ---
       } else if (matrizRendActiva === 'empaque' && temp === '2026-2027') {
@@ -961,7 +979,7 @@
                   <td><strong style="color:var(--primary); font-size:0.75rem;">${formatearVelocidad(r.velocidad, r.formato)}</strong></td>
                 </tr>`).join('')}
             </tbody>
-          </table>`;
+          </table>${nota(['% Rend', 'kilos empacados divididos por los kilos programados para empaque.'], ['Giveaway (Sobrepeso)', 'peso de más que lleva cada envase sobre lo que debería pesar. "s/d" es sin dato.'])}`;
 
       // --- ÚLTIMA PESTAÑA B: PENDIENTES PROCESO Y EMPAQUE (WIP) ---
       } else if (matrizRendActiva === 'pendientes' && temp === '2026-2027') {
@@ -1008,7 +1026,7 @@
     }
 
     // ========================================================
-    // 2. LÓGICA RECEPCIONES CON DESGLOSE PROCESO VS GUARDA
+    // 2. LÓGICA RECEPCIONES CON DESGLOSE COMPRA VS GUARDA
     // ========================================================
     function cambiarSubRecep(tipo, btn) {
       subRecepActiva = tipo;
@@ -1094,11 +1112,13 @@
       const tot = (p.detalle || []).reduce((a, x) => a + n(x.totalTon), 0);
       const f = v => n(v) ? n(v).toFixed(2) : '—';
       const html = `<table ${estiloSub}>
-          <thead><tr><th ${tdPlano}>Producto</th><th>Total (t)</th><th>Proceso (t)</th><th>Servicio (t)</th><th>Guarda 0°C (t)</th><th>Cong. -20°C (t)</th><th>Tarjas</th></tr></thead>
+          <thead><tr><th ${tdPlano}>Producto</th><th>Total (t)</th><th>Compra (t)</th><th>Servicio (t)</th><th>Guarda 0°C (t)</th><th>Cong. -20°C (t)</th><th>Tarjas</th></tr></thead>
           <tbody>${p.detalle.map(x => `<tr><td ${tdPlano}><b>${x.especie}</b></td><td><b>${n(x.totalTon).toFixed(2)}</b></td><td>${f(x.procesoTon)}</td><td>${f(x.servicioTon)}</td><td>${f(x.guardaTon)}</td><td>${f(x.congeladoTon)}</td><td>${x.tarjas}</td></tr>`).join('')}</tbody>
         </table>`;
       filaDesplegable(tr, 6, html, '.det-lbl', '▸ ver por producto', '▾ ocultar detalle');
     }
+
+    document.getElementById('recep-nota-pct').innerHTML = notaPct([['% junto a la especie', 'parte del total recibido en la temporada que corresponde a la especie principal.']]);
 
     function renderizarRecepciones() {
       if (!datosGlobales || !datosGlobales.recepciones) return;
@@ -1106,7 +1126,7 @@
       const r = datosGlobales.recepciones.resumen[temp];
       if (r) {
         document.getElementById('recep-kpi-ton').textContent = `${r.toneladas} t`;
-        document.getElementById('recep-kpi-desglose').textContent = (r.servicioTon == null ? `Proceso: ${r.procesoTon || '0.00'} t | Guarda/Servicio: ${r.guardaTon || '0.00'} t` : `Compra: ${r.procesoTon || '0.00'} t | Servicio: ${r.servicioTon} t | Guarda 0°C: ${r.guardaTon || '0.00'} t | Congelado -20°C: ${r.congeladoTon == null ? '0.00' : r.congeladoTon} t`);
+        document.getElementById('recep-kpi-desglose').textContent = (r.servicioTon == null ? `Compra: ${r.procesoTon || '0.00'} t | Guarda/Servicio: ${r.guardaTon || '0.00'} t` : `Compra: ${r.procesoTon || '0.00'} t | Servicio: ${r.servicioTon} t | Guarda 0°C: ${r.guardaTon || '0.00'} t | Congelado -20°C: ${r.congeladoTon == null ? '0.00' : r.congeladoTon} t`);
         document.getElementById('recep-kpi-sub').textContent = `${r.recepciones} recepciones | ${r.especiePrinc}`;
       }
       filtrarRecepciones();
@@ -1129,7 +1149,7 @@
               <tr>
                 <th>Especie / MP</th>
                 <th>Total (t)</th>
-                <th>Proceso (t)</th>
+                <th>Compra (t)</th>
                 <th>Servicio (t)</th>
                 <th>Guarda 0°C (t)</th>
                 <th>Congelado -20°C (t)</th>
@@ -1160,7 +1180,7 @@
               <tr>
                 <th>Productor / Materia Prima</th>
                 <th>Total (t)</th>
-                <th>Proceso (t)</th>
+                <th>Compra (t)</th>
                 <th>Servicio (t)</th>
                 <th>Guarda 0°C (t)</th>
                 <th>Congelado -20°C (t)</th>
