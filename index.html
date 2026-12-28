@@ -71,6 +71,15 @@
     .subnav-btn { padding: 8px 12px; border-radius: 20px; border: 1px solid var(--border); background: white; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; cursor: pointer; }
     .subnav-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
 
+    /* Filtro de días del Reporte Diario */
+    .filtro-dias { margin-bottom: 14px; }
+    .filtro-dias .filtro-titulo { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; }
+    .filtro-fila { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filtro-fila + .filtro-fila { margin-top: 8px; }
+    .filtro-fila .subnav-btn { min-height: 40px; }
+    .filtro-fila .dia { flex: 0 0 auto; min-width: 58px; border-radius: 10px; padding: 8px 6px; }
+    .filtro-dias .filtro-aviso { font-size: 0.72rem; color: var(--text-muted); margin-top: 8px; }
+
     .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
     .table-title { padding: 12px 14px; font-size: 0.82rem; font-weight: 700; background: #e2e8f0; color: var(--primary); border-bottom: 1px solid var(--border); white-space: nowrap; }
     table { width: 100%; border-collapse: collapse; font-size: 0.78rem; min-width: 100%; white-space: nowrap; }
@@ -250,6 +259,7 @@
 
   <!-- ==================== PESTAÑA 4: REPORTE DIARIO ==================== -->
   <div id="tab-diario" class="content-section active">
+    <div class="filtro-dias" id="rd-filtro"></div>
     <div class="rd-top">
     <div class="kpi-card-centered">
       <div class="kpi-title" id="rd-sem-titulo">Rendimiento PT últimos días</div>
@@ -492,34 +502,95 @@
       ['♻ Reproceso', 'fruta que sale de un proceso y vuelve a entrar a otro.']
     ]) + '<div style="margin-top:8px;">Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver todas sus salidas (PT, subproductos, desecho, saldo y reproceso).</div>';
 
+    // Filtro de días: todos, una semana (lunes a domingo) o los días que se marquen
+    let filtroDias = { tipo: 'todos' };
+    const lunesDe = fecha => {
+      const f = new Date(fecha + 'T12:00:00Z');
+      f.setUTCDate(f.getUTCDate() - (f.getUTCDay() + 6) % 7);
+      return f.toISOString().slice(0, 10);
+    };
+    const fechaCorta = d => d.dia.split(' ')[1]; // 'Lunes 14-Dic' -> '14-Dic'
+    const rangoDias = dias => dias.length === 1 ? fechaCorta(dias[0]) : `${fechaCorta(dias[0])} al ${fechaCorta(dias[dias.length - 1])}`;
+
+    function diasElegidos(rd) {
+      const dias = filtroDias.tipo === 'semana' ? rd.dias.filter(d => lunesDe(d.fecha) === filtroDias.lunes)
+        : filtroDias.tipo === 'dias' ? rd.dias.filter(d => filtroDias.fechas.includes(d.fecha))
+        : rd.dias;
+      return dias.length ? dias : rd.dias;
+    }
+
+    // Total de varios días. Los % salen de los kilos sumados, no del promedio de los % de cada día
+    function totalDias(dias) {
+      const t = {};
+      ['recepcion', 'compra', 'servicio', 'guarda', 'congelado', 'mpProcesada', 'pt', 'subproductos', 'desecho', 'semielaborado']
+        .forEach(k => { t[k] = dias.reduce((a, d) => a + (d[k] || 0), 0); });
+      t.rendPT = t.mpProcesada > 0 ? tope(t.pt / t.mpProcesada) : null;
+      return t;
+    }
+
+    function elegirSemana(lunes) {
+      filtroDias = lunes ? { tipo: 'semana', lunes } : { tipo: 'todos' };
+      renderizarReporteDiario();
+    }
+
+    // Con todos a la vista, el primer toque deja solo ese día; los siguientes agregan o quitan
+    function alternarDia(fecha) {
+      const rd = datosGlobales.reporteDiario;
+      const elegidos = diasElegidos(rd);
+      const actuales = elegidos.length === rd.dias.length ? [] : elegidos.map(d => d.fecha);
+      const fechas = actuales.includes(fecha) ? actuales.filter(f => f !== fecha) : [...actuales, fecha];
+      filtroDias = fechas.length && fechas.length < rd.dias.length ? { tipo: 'dias', fechas } : { tipo: 'todos' };
+      renderizarReporteDiario();
+    }
+
+    function renderizarFiltroDias(rd, dias) {
+      const todos = dias.length === rd.dias.length;
+      const semanas = [...new Set(rd.dias.map(d => lunesDe(d.fecha)))].map(lunes => ({ lunes, dias: rd.dias.filter(d => lunesDe(d.fecha) === lunes) }));
+      const esSemana = s => !todos && s.dias.length === dias.length && s.dias.every(d => dias.includes(d));
+      const boton = (activo, accion, texto, clase) => `<button class="subnav-btn ${clase || ''} ${activo ? 'active' : ''}" aria-pressed="${activo}" onclick="${accion}">${texto}</button>`;
+      // El reporte trae un número fijo de días: la semana más antigua puede venir cortada
+      const cortada = semanas[0].dias[0].fecha !== semanas[0].lunes && esSemana(semanas[0]);
+      document.getElementById('rd-filtro').innerHTML = `
+        <div class="filtro-titulo">Elige una semana o toca los días que quieras sumar</div>
+        <div class="filtro-fila">${boton(todos, "elegirSemana('')", 'Todos')}${semanas.map(s => boton(esSemana(s), `elegirSemana('${s.lunes}')`, `Semana ${rangoDias(s.dias).replace(/-[^ ]+/g, '')}`)).join('')}</div>
+        <div class="filtro-fila">${rd.dias.map(d => boton(!todos && dias.includes(d), `alternarDia('${d.fecha}')`, `${d.dia.slice(0, 3)} ${fechaCorta(d).split('-')[0]}`, 'dia')).join('')}</div>
+        ${cortada ? `<div class="filtro-aviso">De esta semana la app tiene datos solo desde el ${semanas[0].dias[0].dia}.</div>` : ''}`;
+    }
+
     function renderizarReporteDiario() {
       const rd = datosGlobales && datosGlobales.reporteDiario;
       const sel = document.getElementById('select-rd-dia');
       if (!rd || !rd.dias || !rd.dias.length) {
+        document.getElementById('rd-filtro').innerHTML = '';
         document.getElementById('rd-tabla-semana').innerHTML = '<div class="table-title">Sin datos de reporte diario</div>';
         return;
       }
-      const s = rd.semana || {};
-      document.getElementById('rd-sem-titulo').textContent = 'Rendimiento PT ' + (s.dia ? s.dia.replace(/^ÚLTIMOS (\d+) DÍAS/, 'últimos $1 días').replace('SEMANA', 'Semana') : 'últimos días');
+      const dias = diasElegidos(rd);
+      const s = totalDias(dias);
+      const seguidos = rd.dias.indexOf(dias[dias.length - 1]) - rd.dias.indexOf(dias[0]) === dias.length - 1;
+      const nDias = dias.length === 1 ? '1 día' : `${dias.length} días`;
+      const periodo = seguidos ? `${nDias} (${rangoDias(dias)})` : `${nDias} (${dias.map(fechaCorta).join(', ')})`;
+      renderizarFiltroDias(rd, dias);
+      document.getElementById('rd-sem-titulo').textContent = `Rendimiento PT ${periodo}`;
       document.getElementById('rd-sem-rend').innerHTML = `<div style="display:flex; justify-content:center; gap:18px; align-items:flex-end;">
           <div><div>${fmtP(s.rendPT)}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT</div></div>
           <div style="color:var(--green);"><div>${fmtP(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT sin subprod.</div></div></div>`;
       document.getElementById('rd-sem-sub').textContent = `M/P procesada: ${fmtT(s.mpProcesada)} t | PT: ${fmtT(s.pt)} t | Subproducto: ${fmtT(s.subproductos)} t`;
-      document.getElementById('rd-sem-rec').textContent = `Recepción ${rd.dias.length} días: ${fmtT(s.recepcion)} t (Compra ${fmtT(s.compra)} | Servicio ${fmtT(s.servicio)} | Guarda ${fmtT(s.guarda)} | Congelado ${fmtT(s.congelado)})`;
+      document.getElementById('rd-sem-rec').textContent = `Recepción ${nDias}: ${fmtT(s.recepcion)} t (Compra ${fmtT(s.compra)} | Servicio ${fmtT(s.servicio)} | Guarda ${fmtT(s.guarda)} | Congelado ${fmtT(s.congelado)})`;
 
       document.getElementById('rd-tabla-semana').innerHTML = `
-        <div class="table-title">Resumen últimos ${rd.dias.length} días</div>
+        <div class="table-title">Resumen ${nDias}</div>
         <table>
           <thead><tr><th>Día</th><th>% PT</th><th>% PT sin subprod.</th><th>Recepción (t)</th><th>M/P procesada (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Semielab. (t)</th></tr></thead>
           <tbody>
-            ${rd.dias.map(d => `<tr><td><b>${d.dia}</b>${d.enCurso ? '<span class="sub-id">en curso</span>' : ''}</td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
-            <tr style="font-weight:800; background:#f1f5f9;"><td>Total ${rd.dias.length} días</td><td>${badgeRend(s.rendPT)}</td><td>${badgeRend(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.subproductos)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td></tr>
+            ${dias.map(d => `<tr><td><b>${d.dia}</b>${d.enCurso ? '<span class="sub-id">en curso</span>' : ''}</td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
+            <tr style="font-weight:800; background:#f1f5f9;"><td>Total ${nDias}</td><td>${badgeRend(s.rendPT)}</td><td>${badgeRend(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.subproductos)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td></tr>
           </tbody>
         </table>`;
 
       const previo = sel.value;
-      sel.innerHTML = rd.dias.map(d => `<option value="${d.dia}">${etiquetaDia(d)}</option>`).join('');
-      sel.value = rd.dias.some(d => d.dia === previo) ? previo : rd.dias[rd.dias.length - 1].dia;
+      sel.innerHTML = dias.map(d => `<option value="${d.dia}">${etiquetaDia(d)}</option>`).join('');
+      sel.value = dias.some(d => d.dia === previo) ? previo : dias[dias.length - 1].dia;
       document.getElementById('rd-nota').textContent = rd.nota || '';
       renderizarDia();
     }
