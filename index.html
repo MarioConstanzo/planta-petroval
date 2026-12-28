@@ -71,6 +71,15 @@
     .subnav-btn { padding: 8px 12px; border-radius: 20px; border: 1px solid var(--border); background: white; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; cursor: pointer; }
     .subnav-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
 
+    /* Filtro de días del Reporte Diario */
+    .filtro-dias { margin-bottom: 14px; }
+    .filtro-dias .filtro-titulo { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; }
+    .filtro-fila { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filtro-fila + .filtro-fila { margin-top: 8px; }
+    .filtro-fila .subnav-btn { min-height: 40px; }
+    .filtro-fila .dia { flex: 0 0 auto; min-width: 58px; border-radius: 10px; padding: 8px 6px; }
+    .filtro-dias .filtro-aviso { font-size: 0.72rem; color: var(--text-muted); margin-top: 8px; }
+
     .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
     .table-title { padding: 12px 14px; font-size: 0.82rem; font-weight: 700; background: #e2e8f0; color: var(--primary); border-bottom: 1px solid var(--border); white-space: nowrap; }
     table { width: 100%; border-collapse: collapse; font-size: 0.78rem; min-width: 100%; white-space: nowrap; }
@@ -250,6 +259,17 @@
 
   <!-- ==================== PESTAÑA 4: REPORTE DIARIO ==================== -->
   <div id="tab-diario" class="content-section active">
+    <div class="subnav-tabs" id="subnav-diario">
+      <button class="subnav-btn active" onclick="cambiarVistaDiario('resumen', this)">Resumen</button>
+      <button class="subnav-btn" onclick="cambiarVistaDiario('marcha', this)">En marcha</button>
+      <button class="subnav-btn" onclick="cambiarVistaDiario('espera', this)">Sin procesar</button>
+      <button class="subnav-btn" onclick="cambiarVistaDiario('turnos', this)">Turnos</button>
+    </div>
+    <div class="filtro-dias" id="rd-filtro"></div>
+    <div id="diario-vista-marcha" style="display:none;"></div>
+    <div id="diario-vista-espera" style="display:none;"></div>
+    <div id="diario-vista-turnos" style="display:none;"></div>
+    <div id="diario-vista-resumen">
     <div class="rd-top">
     <div class="kpi-card-centered">
       <div class="kpi-title" id="rd-sem-titulo">Rendimiento PT últimos días</div>
@@ -287,9 +307,10 @@
 
     <div id="rd-tabla-recepcion"></div>
     </div>
-    <div class="table-container" id="rd-tabla-procesos"></div>
+    <div id="rd-tabla-procesos"></div>
     <div class="nota-pct" id="rd-nota-pct" style="padding:10px 4px 0;"></div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:6px 4px 10px;" id="rd-nota"></div>
+    </div>
   </div>
 
   <!-- ==================== PESTAÑA 3: BANDEJAS ==================== -->
@@ -394,6 +415,7 @@
       }
 
       try {
+        cargarPlanta();
         const res = await fetch(API_URL);
         const json = await res.json();
         if (json.status === 'success') {
@@ -426,6 +448,7 @@
       if (Date.now() - ultimaRevision < MINUTOS_REVISION * 60000) return;
       if (document.querySelector('.fila-detalle')) return;
       ultimaRevision = Date.now();
+      cargarPlanta();
       try {
         const { edicion } = await (await fetch(API_URL + '?accion=edicion')).json();
         if (edicion && edicion !== datosGlobales.ultimaEdicionSheets) await sincronizarDatos();
@@ -457,6 +480,7 @@
       renderizarRecepciones();
       renderizarBandejas();
       renderizarReporteDiario();
+      renderizarPlanta();
     }
 
     // ========================================================
@@ -492,36 +516,98 @@
       ['♻ Reproceso', 'fruta que sale de un proceso y vuelve a entrar a otro.']
     ]) + '<div style="margin-top:8px;">Toca una especie de la recepción para ver qué trajo cada productor, y un proceso para ver todas sus salidas (PT, subproductos, desecho, saldo y reproceso).</div>';
 
+    // Filtro de días: todos, una semana (lunes a domingo) o los días que se marquen
+    let filtroDias = { tipo: 'todos' };
+    const lunesDe = fecha => {
+      const f = new Date(fecha + 'T12:00:00Z');
+      f.setUTCDate(f.getUTCDate() - (f.getUTCDay() + 6) % 7);
+      return f.toISOString().slice(0, 10);
+    };
+    const fechaCorta = d => d.dia.split(' ')[1]; // 'Lunes 14-Dic' -> '14-Dic'
+    const rangoDias = dias => dias.length === 1 ? fechaCorta(dias[0]) : `${fechaCorta(dias[0])} al ${fechaCorta(dias[dias.length - 1])}`;
+
+    function diasElegidos(rd) {
+      const dias = filtroDias.tipo === 'semana' ? rd.dias.filter(d => lunesDe(d.fecha) === filtroDias.lunes)
+        : filtroDias.tipo === 'dias' ? rd.dias.filter(d => filtroDias.fechas.includes(d.fecha))
+        : rd.dias;
+      return dias.length ? dias : rd.dias;
+    }
+
+    // Total de varios días. Los % salen de los kilos sumados, no del promedio de los % de cada día
+    function totalDias(dias) {
+      const t = {};
+      ['recepcion', 'compra', 'servicio', 'guarda', 'congelado', 'mpProcesada', 'pt', 'subproductos', 'desecho', 'semielaborado']
+        .forEach(k => { t[k] = dias.reduce((a, d) => a + (d[k] || 0), 0); });
+      t.rendPT = t.mpProcesada > 0 ? tope(t.pt / t.mpProcesada) : null;
+      return t;
+    }
+
+    function elegirSemana(lunes) {
+      filtroDias = lunes ? { tipo: 'semana', lunes } : { tipo: 'todos' };
+      renderizarReporteDiario();
+    }
+
+    // Con todos a la vista, el primer toque deja solo ese día; los siguientes agregan o quitan
+    function alternarDia(fecha) {
+      const rd = datosGlobales.reporteDiario;
+      const elegidos = diasElegidos(rd);
+      const actuales = elegidos.length === rd.dias.length ? [] : elegidos.map(d => d.fecha);
+      const fechas = actuales.includes(fecha) ? actuales.filter(f => f !== fecha) : [...actuales, fecha];
+      filtroDias = fechas.length && fechas.length < rd.dias.length ? { tipo: 'dias', fechas } : { tipo: 'todos' };
+      renderizarReporteDiario();
+    }
+
+    function renderizarFiltroDias(rd, dias) {
+      const todos = dias.length === rd.dias.length;
+      const semanas = [...new Set(rd.dias.map(d => lunesDe(d.fecha)))].map(lunes => ({ lunes, dias: rd.dias.filter(d => lunesDe(d.fecha) === lunes) }));
+      const esSemana = s => !todos && s.dias.length === dias.length && s.dias.every(d => dias.includes(d));
+      const boton = (activo, accion, texto, clase) => `<button class="subnav-btn ${clase || ''} ${activo ? 'active' : ''}" aria-pressed="${activo}" onclick="${accion}">${texto}</button>`;
+      // El reporte trae un número fijo de días: la semana más antigua puede venir cortada
+      const cortada = semanas[0].dias[0].fecha !== semanas[0].lunes && esSemana(semanas[0]);
+      document.getElementById('rd-filtro').innerHTML = `
+        <div class="filtro-titulo">Elige una semana o toca los días que quieras sumar</div>
+        <div class="filtro-fila">${boton(todos, "elegirSemana('')", 'Todos')}${semanas.map(s => boton(esSemana(s), `elegirSemana('${s.lunes}')`, `Semana ${rangoDias(s.dias).replace(/-[^ ]+/g, '')}`)).join('')}</div>
+        <div class="filtro-fila">${rd.dias.map(d => boton(!todos && dias.includes(d), `alternarDia('${d.fecha}')`, `${d.dia.slice(0, 3)} ${fechaCorta(d).split('-')[0]}`, 'dia')).join('')}</div>
+        ${cortada ? `<div class="filtro-aviso">De esta semana la app tiene datos solo desde el ${semanas[0].dias[0].dia}.</div>` : ''}`;
+    }
+
     function renderizarReporteDiario() {
       const rd = datosGlobales && datosGlobales.reporteDiario;
       const sel = document.getElementById('select-rd-dia');
       if (!rd || !rd.dias || !rd.dias.length) {
+        document.getElementById('rd-filtro').innerHTML = '';
         document.getElementById('rd-tabla-semana').innerHTML = '<div class="table-title">Sin datos de reporte diario</div>';
         return;
       }
-      const s = rd.semana || {};
-      document.getElementById('rd-sem-titulo').textContent = 'Rendimiento PT ' + (s.dia ? s.dia.replace(/^ÚLTIMOS (\d+) DÍAS/, 'últimos $1 días').replace('SEMANA', 'Semana') : 'últimos días');
+      const dias = diasElegidos(rd);
+      const s = totalDias(dias);
+      const seguidos = rd.dias.indexOf(dias[dias.length - 1]) - rd.dias.indexOf(dias[0]) === dias.length - 1;
+      const nDias = dias.length === 1 ? '1 día' : `${dias.length} días`;
+      const periodo = seguidos ? `${nDias} (${rangoDias(dias)})` : `${nDias} (${dias.map(fechaCorta).join(', ')})`;
+      renderizarFiltroDias(rd, dias);
+      document.getElementById('rd-sem-titulo').textContent = `Rendimiento PT ${periodo}`;
       document.getElementById('rd-sem-rend').innerHTML = `<div style="display:flex; justify-content:center; gap:18px; align-items:flex-end;">
           <div><div>${fmtP(s.rendPT)}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT</div></div>
           <div style="color:var(--green);"><div>${fmtP(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700;">% PT sin subprod.</div></div></div>`;
       document.getElementById('rd-sem-sub').textContent = `M/P procesada: ${fmtT(s.mpProcesada)} t | PT: ${fmtT(s.pt)} t | Subproducto: ${fmtT(s.subproductos)} t`;
-      document.getElementById('rd-sem-rec').textContent = `Recepción ${rd.dias.length} días: ${fmtT(s.recepcion)} t (Compra ${fmtT(s.compra)} | Servicio ${fmtT(s.servicio)} | Guarda ${fmtT(s.guarda)} | Congelado ${fmtT(s.congelado)})`;
+      document.getElementById('rd-sem-rec').textContent = `Recepción ${nDias}: ${fmtT(s.recepcion)} t (Compra ${fmtT(s.compra)} | Servicio ${fmtT(s.servicio)} | Guarda ${fmtT(s.guarda)} | Congelado ${fmtT(s.congelado)})`;
 
       document.getElementById('rd-tabla-semana').innerHTML = `
-        <div class="table-title">Resumen últimos ${rd.dias.length} días</div>
+        <div class="table-title">Resumen ${nDias}</div>
         <table>
           <thead><tr><th>Día</th><th>% PT</th><th>% PT sin subprod.</th><th>Recepción (t)</th><th>M/P procesada (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Semielab. (t)</th></tr></thead>
           <tbody>
-            ${rd.dias.map(d => `<tr><td><b>${d.dia}</b>${d.enCurso ? '<span class="sub-id">en curso</span>' : ''}</td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
-            <tr style="font-weight:800; background:#f1f5f9;"><td>Total ${rd.dias.length} días</td><td>${badgeRend(s.rendPT)}</td><td>${badgeRend(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.subproductos)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td></tr>
+            ${dias.map(d => `<tr><td><b>${d.dia}</b>${d.enCurso ? '<span class="sub-id">en curso</span>' : ''}</td><td>${badgeRend(d.rendPT)}</td><td>${badgeRend(rendSinSub(d.mpProcesada, d.pt, d.subproductos))}</td><td>${fmtT(d.recepcion)}</td><td>${fmtT(d.mpProcesada)}</td><td>${fmtT(d.pt)}</td><td>${fmtT(d.subproductos)}</td><td>${fmtT(d.desecho)}</td><td>${fmtT(d.semielaborado)}</td></tr>`).join('')}
+            <tr style="font-weight:800; background:#f1f5f9;"><td>Total ${nDias}</td><td>${badgeRend(s.rendPT)}</td><td>${badgeRend(rendSinSub(s.mpProcesada, s.pt, s.subproductos))}</td><td>${fmtT(s.recepcion)}</td><td>${fmtT(s.mpProcesada)}</td><td>${fmtT(s.pt)}</td><td>${fmtT(s.subproductos)}</td><td>${fmtT(s.desecho)}</td><td>${fmtT(s.semielaborado)}</td></tr>
           </tbody>
         </table>`;
 
       const previo = sel.value;
-      sel.innerHTML = rd.dias.map(d => `<option value="${d.dia}">${etiquetaDia(d)}</option>`).join('');
-      sel.value = rd.dias.some(d => d.dia === previo) ? previo : rd.dias[rd.dias.length - 1].dia;
+      sel.innerHTML = dias.map(d => `<option value="${d.dia}">${etiquetaDia(d)}</option>`).join('');
+      sel.value = dias.some(d => d.dia === previo) ? previo : dias[dias.length - 1].dia;
       document.getElementById('rd-nota').textContent = rd.nota || '';
       renderizarDia();
+      renderizarTurnos();
     }
 
     // Fila desplegable bajo la fila tocada (Reporte diario)
@@ -650,17 +736,201 @@
           </tbody>
         </table></div>`;
 
-      document.getElementById('rd-tabla-procesos').innerHTML = `
-        <div class="table-title">Rendimiento de Procesos — ${dia}</div>
+      // Con el turno de cada proceso, dos cuadros como en la recepción; si falta alguno, uno solo
+      const cuadros = pro.length && pro.every(p => turnoDe(p.idproceso))
+        ? JORNADAS.map(j => ({ j, es: p => turnoDe(p.idproceso).jornada === j.id })) : [{ j: null, es: () => true }];
+      document.getElementById('rd-tabla-procesos').innerHTML = cuadros
+        .map(({ j, es }) => tablaProcesos(j, dia, term.filter(es), marcha.filter(es), semi.filter(es))).join('');
+    }
+
+    function tablaProcesos(j, dia, term, marcha, semi) {
+      const rd = datosGlobales.reporteDiario;
+      const t = totalProcesos(term);
+      const titulo = j ? `${j.id === 'mañana' ? '☀️ Procesos de la mañana' : '🌙 Procesos de la tarde'} <span style="font-weight:600; color:var(--text-muted); font-size:0.75rem;">(${j.horario})</span><br><span style="font-weight:600; font-size:0.75rem;">${dia} · ${fmtT(t.mp)} t M/P<br>${t.pt ? `${fmtP(t.rendPT)} PT · ${fmtP(t.sinSub)} sin subprod.` : 'Sin PT'}</span>`
+        : `Rendimiento de Procesos — ${dia}`;
+      const hora = p => { const x = j && turnoDe(p.idproceso); return x ? `<span class="sub-id">${rangoHora(x.desde, x.hasta)}</span>` : ''; };
+      return `<div class="table-container"${j ? ` style="border-top:4px solid ${j.color}; margin-top:14px;"` : ''}>
+        <div class="table-title">${titulo}</div>
         <table>
           <thead><tr><th>Línea / Proceso</th><th>% PT</th><th>% PT sin subprod.</th><th>% Útil</th><th>M/P (t)</th><th>PT (t)</th><th>Subprod. (t)</th><th>Desecho (t)</th><th>Producto</th><th>Cajas/h</th></tr></thead>
           <tbody>
-            ${term.length ? term.map(p => { const det = (rd.subproductosProceso || []).filter(x => x.idproceso === p.idproceso); const tieneSub = det.length > 0; const rep = det.filter(x => /^Reproceso/.test(x.tipo)); const soloSub = (p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0; return `<tr ${tieneSub ? `onclick="toggleDetalleSubprodProceso(this, ${p.idproceso})" style="cursor:pointer;${rep.length ? ' box-shadow: inset 3px 0 0 #f59e0b;' : ''}"` : ''}><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span>${rep.length ? `<span class="sub-id" style="color:#b45309; font-weight:800;">♻ ${rep.some(x => x.tipo === 'Reproceso entrada') ? 'con reproceso' : 'envió a reproceso'}</span>` : ''}${tieneSub ? '<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver detalle</span>' : ''}</td><td>${soloSub ? `<span class="badge badge-yellow">Solo subprod.</span><span class="sub-id">Subprod.: ${fmtP(p.mp ? ((p.solido || 0) + (p.liquido || 0)) / p.mp : null)}</span>` : badgeRend(p.rendPT)}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '--' : badgeRend(rendSinSubProc(p))}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`; }).join('')
-              : '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Sin procesos terminados este día</td></tr>'}
-            ${marcha.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span></td><td colspan="9" style="font-size:0.72rem;">⏳ En marcha: no cuenta en el rendimiento hasta que termine</td></tr>`).join('')}
-            ${semi.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span></td><td colspan="9" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
+            ${term.length ? term.map(p => { const det = (rd.subproductosProceso || []).filter(x => x.idproceso === p.idproceso); const tieneSub = det.length > 0; const rep = det.filter(x => /^Reproceso/.test(x.tipo)); const soloSub = (p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0; return `<tr ${tieneSub ? `onclick="toggleDetalleSubprodProceso(this, ${p.idproceso})" style="cursor:pointer;${rep.length ? ' box-shadow: inset 3px 0 0 #f59e0b;' : ''}"` : ''}><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span>${hora(p)}${rep.length ? `<span class="sub-id" style="color:#b45309; font-weight:800;">♻ ${rep.some(x => x.tipo === 'Reproceso entrada') ? 'con reproceso' : 'envió a reproceso'}</span>` : ''}${tieneSub ? '<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver detalle</span>' : ''}</td><td>${soloSub ? `<span class="badge badge-yellow">Solo subprod.</span><span class="sub-id">Subprod.: ${fmtP(p.mp ? ((p.solido || 0) + (p.liquido || 0)) / p.mp : null)}</span>` : badgeRend(p.rendPT)}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '--' : badgeRend(rendSinSubProc(p))}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`; }).join('')
+              : `<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Sin procesos terminados ${j ? 'en la ' + j.id : 'este día'}</td></tr>`}
+            ${marcha.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span>${hora(p)}</td><td colspan="9" style="font-size:0.72rem;">⏳ En marcha: no cuenta en el rendimiento hasta que termine</td></tr>`).join('')}
+            ${semi.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span>${hora(p)}</td><td colspan="9" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
           </tbody>
-        </table>`;
+        </table></div>`;
+    }
+
+    // ========================================================
+    // 5. PLANTA EN VIVO (procesos en marcha, fruta sin procesar y turnos). Viene directo de Produsis
+    // ========================================================
+    let datosPlanta = null;
+    try { datosPlanta = JSON.parse(localStorage.getItem('petroval_planta')); } catch (e) { console.warn('Sin respaldo de planta', e); }
+
+    async function cargarPlanta() {
+      try {
+        const json = await (await fetch(API_URL + '?accion=planta')).json();
+        if (json.status !== 'success') throw new Error(json.message);
+        datosPlanta = json;
+        localStorage.setItem('petroval_planta', JSON.stringify(json));
+      } catch (e) {
+        console.warn('Sin datos en vivo de la planta', e);
+      }
+      renderizarPlanta();
+      // Los turnos también separan los procesos del día. Un detalle abierto no se cierra
+      if (!document.querySelector('#diario-vista-resumen .fila-detalle')) renderizarDia();
+    }
+
+    function cambiarVistaDiario(vista, btn) {
+      document.querySelectorAll('#subnav-diario .subnav-btn').forEach(b => b.classList.toggle('active', b === btn));
+      ['resumen', 'marcha', 'espera', 'turnos'].forEach(v => { document.getElementById('diario-vista-' + v).style.display = v === vista ? '' : 'none'; });
+      document.getElementById('rd-filtro').style.display = vista === 'resumen' || vista === 'turnos' ? '' : 'none';
+    }
+
+    function renderizarPlanta() {
+      renderizarMarcha();
+      renderizarEspera();
+      renderizarTurnos();
+    }
+
+    const seguro = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const SIN_PLANTA = '<div class="table-container"><div class="table-title">Sin datos en vivo por ahora</div><div class="nota-pct">Toca el botón de actualizar cuando tengas señal.</div></div>';
+    const duracion = min => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+    // Si Produsis lleva más de una hora sin renovarse, se avisa: lo que se ve puede haber cambiado
+    function horaProdusis() {
+      const atraso = Math.round((Date.now() - datosPlanta.copiaMs) / 60000);
+      return `<div class="kpi-sub" style="font-size:0.75rem; color:${atraso > 60 ? 'var(--red)' : 'var(--text-muted)'};">Produsis al ${datosPlanta.copia}${atraso > 60 ? ' · puede haber cambios posteriores' : ''}</div>`;
+    }
+    const badgeNivel = (v, nivel) => v == null ? '--' : `<span class="badge ${['badge-green', 'badge-yellow', 'badge-red'][nivel] || 'badge-yellow'}">${fmtP(tope(v))}</span>`;
+
+    function renderizarMarcha() {
+      const caja = document.getElementById('diario-vista-marcha');
+      if (!datosPlanta) { caja.innerHTML = SIN_PLANTA; return; }
+      const lista = datosPlanta.enMarcha;
+      caja.innerHTML = `
+        <div class="kpi-card-centered" style="border-top-color:var(--orange);">
+          <div class="kpi-title">Procesos en marcha</div>
+          <div class="kpi-value" style="color:var(--orange);">${lista.length}</div>
+          ${horaProdusis()}
+        </div>
+        <div class="table-container"><table>
+          <thead><tr><th>Línea / Proceso</th><th>% PT hasta ahora</th><th>Avance</th><th>Último pallet</th><th>Salió (kg)</th><th>Entró (kg)</th></tr></thead>
+          <tbody>${lista.length ? lista.map(p => `<tr onclick="toggleDetalleMarcha(this, ${p.id})" style="cursor:pointer;"><td style="font-size:0.72rem;"><b>${seguro(p.linea)}</b><span class="sub-id">Proceso ${p.id} · desde ${p.inicio}</span><span class="sub-id det-lbl" style="color:var(--primary);">▸ ver salidas</span></td>
+            <td>${p.pct == null ? `<span class="badge badge-yellow">${p.etapa === 'ENVASADO' ? 'Sin PT aún' : 'Semielab.'}</span>` : badgeNivel(p.pct, p.nivel)}</td>
+            <td>${p.entro ? fmtP(tope(p.salio / p.entro)) : '--'}</td><td>${p.ultimo}<span class="sub-id">hace ${duracion(p.quieto)}</span></td><td>${fmtN(p.salio)}</td><td>${p.entro ? fmtN(p.entro) : 'sin registro'}</td></tr>`).join('')
+            : '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">No hay procesos en marcha</td></tr>'}</tbody>
+        </table></div>
+        <div class="nota-pct" style="padding:10px 4px;">
+          <div><b>% PT hasta ahora</b>: producto terminado dividido por lo que ha salido, sin contar la fruta que quedó sin procesar. Puede bajar al final, cuando se pesan el jugo y el desecho.</div>
+          <div><b>Avance</b>: kilos que salieron de los que entraron. Hay procesos sin kilos de entrada en Produsis; ahí no se puede calcular.</div>
+          <div>Un proceso sale de esta lista cuando ya salió casi todo y pasan 20 minutos sin pallets, o a las 3 horas sin pallets.</div>
+        </div>`;
+    }
+
+    function toggleDetalleMarcha(tr, id) {
+      const p = datosPlanta.enMarcha.find(x => x.id === id);
+      const html = `<table ${estiloSub}><thead><tr><th ${tdPlano}>Salida</th><th>kg</th><th>%</th></tr></thead>
+        <tbody>${p.salidas.map(([n, kg]) => `<tr><td ${tdPlano}><b>${seguro(n)}</b></td><td>${fmtN(kg)}</td><td>${fmtP(p.salio ? kg / p.salio : null)}</td></tr>`).join('')}
+        <tr style="font-weight:800;"><td ${tdPlano}>Total (${fmtN(p.pallets)} pallets)</td><td>${fmtN(p.salio)}</td><td></td></tr></tbody></table>`;
+      filaDesplegable(tr, tr.cells.length, html, '.det-lbl', '▸ ver salidas', '▾ ocultar salidas');
+    }
+
+    // Días de espera de la fruta fresca: hasta 3 en verde, hasta 6 en amarillo. La congelada no se apura
+    const badgeDias = (dias, estado) => {
+      const txt = dias === 0 ? 'hoy' : dias === 1 ? '1 día' : `${dias} días`;
+      return estado === 'congelada' ? txt : `<span class="badge ${dias <= 3 ? 'badge-green' : dias <= 6 ? 'badge-yellow' : 'badge-red'}">${txt}</span>`;
+    };
+    const claveEspera = x => [x.especie, x.tipo, x.viejo ? 'antigua' : x.estado].join('|');
+
+    function renderizarEspera() {
+      const caja = document.getElementById('diario-vista-espera');
+      if (!datosPlanta) { caja.innerHTML = SIN_PLANTA; return; }
+      const grupos = {};
+      datosPlanta.sinProcesar.forEach(x => {
+        const k = claveEspera(x);
+        const g = grupos[k] = grupos[k] || { ...x, k, kg: 0, tarjas: 0, dias: 0 };
+        g.kg += x.kg; g.tarjas += x.tarjas; g.dias = Math.max(g.dias, x.dias);
+      });
+      const todos = Object.values(grupos);
+      const actual = todos.filter(g => !g.viejo).sort((a, b) => (a.estado === 'congelada') - (b.estado === 'congelada') || b.dias - a.dias || b.kg - a.kg);
+      const vieja = todos.filter(g => g.viejo).sort((a, b) => b.kg - a.kg);
+      const suma = l => l.reduce((a, g) => a + g.kg, 0) / 1000;
+      const frescas = actual.filter(g => g.estado !== 'congelada');
+      const tabla = (lista, antigua) => `<table>
+          <thead><tr><th>Especie</th><th>Kilos (t)</th><th>${antigua ? 'Desde hace' : 'Espera máx.'}</th><th>Tarjas</th><th>Tipo</th></tr></thead>
+          <tbody>${lista.length ? lista.map(g => `<tr onclick="toggleDetalleEspera(this)" data-k="${seguro(g.k)}" style="cursor:pointer;"><td><b>${seguro(g.especie)}</b>${!antigua && g.estado === 'congelada' ? '<span class="sub-id">congelada</span>' : ''}<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver productores</span></td><td><b>${fmtT(g.kg / 1000)}</b></td><td>${badgeDias(g.dias, antigua ? 'congelada' : g.estado)}</td><td>${fmtN(g.tarjas)}</td><td>${g.tipo}</td></tr>`).join('')
+            : '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">No hay fruta en espera</td></tr>'}</tbody></table>`;
+      caja.innerHTML = `
+        <div class="kpi-card-centered">
+          <div class="kpi-title">Fruta sin procesar</div>
+          <div class="kpi-value">${fmtT(suma(actual))} t</div>
+          <div class="kpi-sub">Fresca: ${fmtT(suma(frescas))} t | Congelada: ${fmtT(suma(actual) - suma(frescas))} t</div>
+          ${horaProdusis()}
+        </div>
+        <div class="table-container"><div class="table-title">En espera de proceso</div>${tabla(actual, false)}</div>
+        ${vieja.length ? `<div class="table-container" style="margin-top:14px;"><div class="table-title">Por revisar: más de 21 días sin proceso<br><span style="font-weight:600; font-size:0.75rem;">${fmtT(suma(vieja))} t que no se suman arriba</span></div>${tabla(vieja, true)}</div>` : ''}
+        <div class="nota-pct" style="padding:10px 4px;">
+          <div><b>Sin procesar</b>: tarjas recibidas que en Produsis no figuran como entrada de ningún proceso. No incluye la guarda.</div>
+          <div><b>Por revisar</b>: casi toda la fruta entra a proceso antes de 21 días. Lo más probable es que esta ya se haya procesado sin quedar enlazada en Produsis, sobre todo el espárrago.</div>
+        </div>`;
+    }
+
+    function toggleDetalleEspera(tr) {
+      const lista = datosPlanta.sinProcesar.filter(x => claveEspera(x) === tr.dataset.k);
+      const html = `<table ${estiloSub}><thead><tr><th ${tdPlano}>Productor</th><th>Llegó</th><th>Espera</th><th>Neto (kg)</th><th>Tarjas</th></tr></thead>
+        <tbody>${lista.map(x => `<tr><td ${tdPlano}><b>${seguro(x.productor)}</b></td><td>${x.fecha}</td><td>${badgeDias(x.dias, x.viejo ? 'congelada' : x.estado)}</td><td>${fmtN(x.kg)}</td><td>${fmtN(x.tarjas)}</td></tr>`).join('')}</tbody></table>`;
+      filaDesplegable(tr, tr.cells.length, html, '.det-lbl', '▸ ver productores', '▾ ocultar productores');
+    }
+
+    // Turno en que salió la mayor parte del proceso, y horas del primer y del último pallet
+    function turnoDe(id) {
+      const t = datosPlanta && datosPlanta.turnos[id];
+      return t ? { jornada: t[0], desde: t[1], hasta: t[2] } : null;
+    }
+    // Los % salen de los kilos sumados, no del promedio de los % de cada proceso
+    function totalProcesos(lista) {
+      const s = k => lista.reduce((a, p) => a + (p[k] || 0), 0);
+      const mp = s('mp'), pt = s('pt'), sinSub = pt + s('desecho') + s('saldo');
+      return { n: lista.length, mp, pt, rendPT: mp > 0 ? tope(pt / mp) : null, sinSub: sinSub > 0 ? tope(pt / sinSub) : null };
+    }
+
+    function renderizarTurnos() {
+      const caja = document.getElementById('diario-vista-turnos');
+      const rd = datosGlobales && datosGlobales.reporteDiario;
+      if (!datosPlanta || !rd || !rd.dias || !rd.dias.length) { caja.innerHTML = SIN_PLANTA; return; }
+      const dias = diasElegidos(rd);
+      const enDias = new Set(dias.map(d => d.dia));
+      const procesos = rd.procesos.filter(p => enDias.has(p.dia) && p.estado !== 'Semielaborado' && p.estado !== 'En marcha');
+      const conTurno = procesos.filter(p => turnoDe(p.idproceso));
+      const de = (lista, jornada) => totalProcesos(lista.filter(p => turnoDe(p.idproceso).jornada === jornada));
+      const fila = (nombre, lista, extra) => {
+        const m = de(lista, 'mañana'), t = de(lista, 'tarde');
+        const b = x => !x.n ? '--' : x.pt ? badgeRend(x.rendPT) : '<span class="badge badge-yellow">Solo subprod.</span>';
+        const s = x => x.pt ? fmtP(x.sinSub) : '--';
+        return `<tr${extra || ''}><td><b>${nombre}</b></td><td>${b(m)}</td><td>${b(t)}</td><td>${s(m)}</td><td>${s(t)}</td><td>${fmtT(m.mp)}</td><td>${fmtT(t.mp)}</td></tr>`;
+      };
+      const tabla = (titulo, col, filas) => `<div class="table-container" style="margin-top:14px;"><div class="table-title">${titulo}</div><table>
+          <thead><tr><th rowspan="2">${col}</th><th colspan="2">% PT</th><th colspan="2">% PT sin subprod.</th><th colspan="2">M/P (t)</th></tr>
+          <tr>${'<th style="position:static; min-width:0; box-shadow:none;">☀️ Mañana</th><th>🌙 Tarde</th>'.repeat(3)}</tr></thead>
+          <tbody>${filas}${fila('Total', conTurno, ' style="font-weight:800; background:#f1f5f9;"')}</tbody></table></div>`;
+      const lineas = {};
+      conTurno.forEach(p => { const n = p.linea.replace(' SAN ESTEBAN', ''); (lineas[n] = lineas[n] || []).push(p); });
+      const kilos = l => l.reduce((a, p) => a + (p.mp || 0), 0);
+      const tarjeta = j => {
+        const t = de(conTurno, j.id);
+        return `<div class="kpi-card-small" style="border-left-color:${j.color};"><div class="kpi-title">${j.id === 'mañana' ? '☀️ Mañana' : '🌙 Tarde'}</div>
+          <div class="kpi-value" style="color:${j.color}; font-size:1.4rem; font-weight:800;">${fmtP(t.rendPT)}</div>
+          <div class="kpi-sub" style="font-size:0.7rem; color:var(--text-muted);"><b style="color:var(--green);">${fmtP(t.sinSub)} sin subprod.</b><br>${fmtT(t.mp)} t M/P → ${fmtT(t.pt)} t PT<br>${t.n} procesos</div></div>`;
+      };
+      caja.innerHTML = `<div class="kpi-grid-duo">${JORNADAS.map(tarjeta).join('')}</div>
+        ${tabla('Rendimiento diario por turno', 'Día', dias.map(d => fila(etiquetaDia(d), conTurno.filter(p => p.dia === d.dia))).join(''))}
+        ${tabla('Por línea, en los mismos días', 'Línea', Object.entries(lineas).sort((a, b) => kilos(b[1]) - kilos(a[1])).map(([n, l]) => fila(seguro(n), l)).join(''))}
+        <div class="nota-pct" style="padding:10px 4px;">
+          <div><b>Turno</b>: mañana de 06:00 a 17:30 y tarde de 17:30 a 06:00. Cada proceso cuenta completo en el turno en que salieron más kilos.</div>
+          <div>Para comparar turnos mira también la tabla por línea: un turno que hizo cut-tip o colas de espárrago baja su % PT sin haber trabajado peor.</div>
+          ${conTurno.length < procesos.length ? `<div>${procesos.length - conTurno.length} procesos no se suman porque aún no se conoce su turno.</div>` : ''}
+        </div>`;
     }
 
     // ========================================================
