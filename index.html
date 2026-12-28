@@ -615,7 +615,9 @@
       const d = rd.dias.find(x => x.dia === dia) || {};
       const rec = rd.recepcion.filter(r => r.dia === dia);
       const pro = rd.procesos.filter(r => r.dia === dia);
-      const term = pro.filter(p => p.estado !== 'Semielaborado');
+      // Un proceso en marcha se muestra, pero no entra en los totales: su % recién vale cuando termina
+      const marcha = pro.filter(p => p.estado === 'En marcha');
+      const term = pro.filter(p => p.estado !== 'Semielaborado' && p.estado !== 'En marcha');
       const semi = pro.filter(p => p.estado === 'Semielaborado');
 
       document.getElementById('rd-dia-rec').textContent = `${fmtT(d.recepcion)} t`;
@@ -626,6 +628,7 @@
       const reproDia = (rd.subproductosProceso || []).filter(x => x.tipo === 'Reproceso entrada' && idsDia.has(x.idproceso));
       document.getElementById('rd-dia-proc').textContent = `${fmtN(term.length)} terminados`;
       document.getElementById('rd-dia-proc-sub').textContent = semi.length ? `+ ${fmtN(semi.length)} semielaborados (${fmtT(semi.reduce((a, p) => a + (p.semielaborado || 0), 0))} t)` : 'Sin semielaborados';
+      if (marcha.length) document.getElementById('rd-dia-proc-sub').textContent += ` | ${fmtN(marcha.length)} en marcha`;
       const elR = document.getElementById('rd-dia-repro');
       if (reproDia.length) {
         elR.style.color = '#b45309';
@@ -654,6 +657,7 @@
           <tbody>
             ${term.length ? term.map(p => { const det = (rd.subproductosProceso || []).filter(x => x.idproceso === p.idproceso); const tieneSub = det.length > 0; const rep = det.filter(x => /^Reproceso/.test(x.tipo)); const soloSub = (p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0; return `<tr ${tieneSub ? `onclick="toggleDetalleSubprodProceso(this, ${p.idproceso})" style="cursor:pointer;${rep.length ? ' box-shadow: inset 3px 0 0 #f59e0b;' : ''}"` : ''}><td style="font-size:0.72rem;"><b>${p.linea.replace(' SAN ESTEBAN','')}</b><span class="sub-id">Proceso ${p.idproceso}</span>${rep.length ? `<span class="sub-id" style="color:#b45309; font-weight:800;">♻ ${rep.some(x => x.tipo === 'Reproceso entrada') ? 'con reproceso' : 'envió a reproceso'}</span>` : ''}${tieneSub ? '<span class="sub-id det-lbl" style="color:var(--primary);">▸ ver detalle</span>' : ''}</td><td>${soloSub ? `<span class="badge badge-yellow">Solo subprod.</span><span class="sub-id">Subprod.: ${fmtP(p.mp ? ((p.solido || 0) + (p.liquido || 0)) / p.mp : null)}</span>` : badgeRend(p.rendPT)}</td><td>${(p.pt || 0) === 0 && ((p.solido || 0) + (p.liquido || 0)) > 0 ? '--' : badgeRend(rendSinSubProc(p))}</td><td>${fmtP(p.rendUtil)}</td><td>${fmtT(p.mp)}</td><td>${fmtT(p.pt)}</td><td>${fmtT((p.solido || 0) + (p.liquido || 0))}</td><td>${fmtT(p.desecho)}</td><td style="font-size:0.7rem;">${p.producto || '--'}</td><td>${p.cajasHora == null ? '--' : fmtN(p.cajasHora)}</td></tr>`; }).join('')
               : '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Sin procesos terminados este día</td></tr>'}
+            ${marcha.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span></td><td colspan="9" style="font-size:0.72rem;">⏳ En marcha: no cuenta en el rendimiento hasta que termine</td></tr>`).join('')}
             ${semi.map(p => `<tr style="color:var(--text-muted);"><td style="font-size:0.72rem;">${p.linea.replace(' SAN ESTEBAN','')}<span class="sub-id">Proceso ${p.idproceso}</span></td><td colspan="9" style="font-size:0.72rem;">Semielaborado: ${fmtT(p.semielaborado)} t (pasa a etapa siguiente, no cuenta como PT)</td></tr>`).join('')}
           </tbody>
         </table>`;
