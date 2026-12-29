@@ -260,12 +260,10 @@
       <button class="subnav-btn active" onclick="cambiarVistaDiario('resumen', this)">Resumen</button>
       <button class="subnav-btn" onclick="cambiarVistaDiario('marcha', this)">En marcha</button>
       <!-- Sin procesar oculto por ahora: <button class="subnav-btn" onclick="cambiarVistaDiario('espera', this)">Sin procesar</button> -->
-      <button class="subnav-btn" onclick="cambiarVistaDiario('turnos', this)">Turnos</button>
     </div>
     <div class="filtro-dias" id="rd-filtro"></div>
     <div id="diario-vista-marcha" style="display:none;"></div>
     <div id="diario-vista-espera" style="display:none;"></div>
-    <div id="diario-vista-turnos" style="display:none;"></div>
     <div id="diario-vista-resumen">
     <div class="rd-top">
     <div class="kpi-card-centered">
@@ -304,6 +302,7 @@
 
     <div id="rd-tabla-recepcion"></div>
     </div>
+    <div id="rd-turnos"></div>
     <div id="rd-tabla-procesos"></div>
     <div class="nota-pct" id="rd-nota-pct" style="padding:10px 4px 0;"></div>
     <div style="font-size:0.7rem; color:var(--text-muted); padding:6px 4px 10px;" id="rd-nota"></div>
@@ -612,7 +611,6 @@
       sel.value = dias.some(d => d.dia === previo) ? previo : dias[dias.length - 1].dia;
       document.getElementById('rd-nota').textContent = rd.nota || '';
       renderizarDia();
-      renderizarTurnos();
     }
 
     // Fila desplegable bajo la fila tocada (Reporte diario)
@@ -746,6 +744,7 @@
         ? JORNADAS.map(j => ({ j, es: p => turnoDe(p.idproceso).jornada === j.id })) : [{ j: null, es: () => true }];
       document.getElementById('rd-tabla-procesos').innerHTML = cuadros
         .map(({ j, es }) => tablaProcesos(j, dia, term.filter(es), marcha.filter(es), semi.filter(es))).join('');
+      renderizarTurnos(dia, term);
     }
 
     function tablaProcesos(j, dia, term, marcha, semi) {
@@ -789,14 +788,13 @@
 
     function cambiarVistaDiario(vista, btn) {
       document.querySelectorAll('#subnav-diario .subnav-btn').forEach(b => b.classList.toggle('active', b === btn));
-      ['resumen', 'marcha', 'espera', 'turnos'].forEach(v => { document.getElementById('diario-vista-' + v).style.display = v === vista ? '' : 'none'; });
-      document.getElementById('rd-filtro').style.display = vista === 'resumen' || vista === 'turnos' ? '' : 'none';
+      ['resumen', 'marcha', 'espera'].forEach(v => { document.getElementById('diario-vista-' + v).style.display = v === vista ? '' : 'none'; });
+      document.getElementById('rd-filtro').style.display = vista === 'resumen' ? '' : 'none';
     }
 
     function renderizarPlanta() {
       renderizarMarcha();
       renderizarEspera();
-      renderizarTurnos();
     }
 
     const seguro = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -900,14 +898,11 @@
       return { n: lista.length, mp, pt, rendPT: mp > 0 ? tope(pt / mp) : null, sinSub: sinSub > 0 ? tope(pt / sinSub) : null };
     }
 
-    function renderizarTurnos() {
-      const caja = document.getElementById('diario-vista-turnos');
-      const rd = datosGlobales && datosGlobales.reporteDiario;
-      if (!datosPlanta || !rd || !rd.dias || !rd.dias.length) { caja.innerHTML = SIN_PLANTA; return; }
-      const dias = diasElegidos(rd);
-      const enDias = new Set(dias.map(d => d.dia));
-      const procesos = rd.procesos.filter(p => enDias.has(p.dia) && p.estado !== 'Semielaborado' && p.estado !== 'En marcha');
+    // Comparación de los turnos del día elegido, sobre los cuadros de procesos
+    function renderizarTurnos(dia, procesos) {
+      const caja = document.getElementById('rd-turnos');
       const conTurno = procesos.filter(p => turnoDe(p.idproceso));
+      if (!conTurno.length) { caja.innerHTML = ''; return; }
       const de = (lista, jornada) => totalProcesos(lista.filter(p => turnoDe(p.idproceso).jornada === jornada));
       const fila = (nombre, lista, extra) => {
         const m = de(lista, 'mañana'), t = de(lista, 'tarde');
@@ -915,10 +910,6 @@
         const s = x => x.pt ? fmtP(x.sinSub) : '--';
         return `<tr${extra || ''}><td><b>${nombre}</b></td><td>${b(m)}</td><td>${b(t)}</td><td>${s(m)}</td><td>${s(t)}</td><td>${fmtT(m.mp)}</td><td>${fmtT(t.mp)}</td></tr>`;
       };
-      const tabla = (titulo, col, filas) => `<div class="table-container" style="margin-top:14px;"><div class="table-title">${titulo}</div><table>
-          <thead><tr><th rowspan="2">${col}</th><th colspan="2">% PT</th><th colspan="2">% PT sin subprod.</th><th colspan="2">M/P (t)</th></tr>
-          <tr>${'<th style="position:static; min-width:0; box-shadow:none;">☀️ Mañana</th><th>🌙 Tarde</th>'.repeat(3)}</tr></thead>
-          <tbody>${filas}${fila('Total', conTurno, ' style="font-weight:800; background:#f1f5f9;"')}</tbody></table></div>`;
       const lineas = {};
       conTurno.forEach(p => { const n = p.linea.replace(' SAN ESTEBAN', ''); (lineas[n] = lineas[n] || []).push(p); });
       const kilos = l => l.reduce((a, p) => a + (p.mp || 0), 0);
@@ -926,16 +917,15 @@
         const t = de(conTurno, j.id);
         return `<div class="kpi-card-small" style="border-left-color:${j.color};"><div class="kpi-title">${j.id === 'mañana' ? '☀️ Mañana' : '🌙 Tarde'}</div>
           <div class="kpi-value" style="color:${j.color}; font-size:1.4rem; font-weight:800;">${fmtP(t.rendPT)}</div>
-          <div class="kpi-sub" style="font-size:0.7rem; color:var(--text-muted);"><b style="color:var(--green);">${fmtP(t.sinSub)} sin subprod.</b><br>${fmtT(t.mp)} t M/P → ${fmtT(t.pt)} t PT<br>${t.n} procesos</div></div>`;
+          <div class="kpi-sub" style="font-size:0.7rem; color:var(--text-muted);"><b style="color:var(--green);">${fmtP(t.sinSub)} sin subprod.</b><br>${fmtT(t.mp)} t M/P → ${fmtT(t.pt)} t PT<br>${t.n} ${t.n === 1 ? 'proceso' : 'procesos'}</div></div>`;
       };
-      caja.innerHTML = `<div class="kpi-grid-duo">${JORNADAS.map(tarjeta).join('')}</div>
-        ${tabla('Rendimiento diario por turno', 'Día', dias.map(d => fila(etiquetaDia(d), conTurno.filter(p => p.dia === d.dia))).join(''))}
-        ${tabla('Por línea, en los mismos días', 'Línea', Object.entries(lineas).sort((a, b) => kilos(b[1]) - kilos(a[1])).map(([n, l]) => fila(seguro(n), l)).join(''))}
-        <div class="nota-pct" style="padding:10px 4px;">
-          <div><b>Turno</b>: mañana de 06:00 a 17:30 y tarde de 17:30 a 06:00. Cada proceso cuenta completo en el turno en que salieron más kilos.</div>
-          <div>Para comparar turnos mira también la tabla por línea: un turno que hizo cut-tip o colas de espárrago baja su % PT sin haber trabajado peor.</div>
-          ${conTurno.length < procesos.length ? `<div>${procesos.length - conTurno.length} procesos no se suman porque aún no se conoce su turno.</div>` : ''}
-        </div>`;
+      caja.innerHTML = `<div class="table-container" style="margin-top:14px;"><div class="table-title">Rendimiento por turno — ${dia}</div>
+          <div class="kpi-grid-duo" style="margin:0; padding:10px;">${JORNADAS.map(tarjeta).join('')}</div>
+          <table>
+          <thead><tr><th rowspan="2">Línea</th><th colspan="2">% PT</th><th colspan="2">% PT sin subprod.</th><th colspan="2">M/P (t)</th></tr>
+          <tr>${'<th style="position:static; min-width:0; box-shadow:none;">☀️ Mañana</th><th>🌙 Tarde</th>'.repeat(3)}</tr></thead>
+          <tbody>${Object.entries(lineas).sort((a, b) => kilos(b[1]) - kilos(a[1])).map(([n, l]) => fila(seguro(n), l)).join('')}${fila('Total', conTurno, ' style="font-weight:800; background:#f1f5f9;"')}</tbody></table></div>
+        <div class="nota-pct" style="padding:10px 4px 0;">Cada proceso cuenta completo en el turno en que salieron más kilos.${conTurno.length < procesos.length ? ` Hay ${procesos.length - conTurno.length} sin sumar porque aún no se conoce su turno.` : ''}</div>`;
     }
 
     // ========================================================
